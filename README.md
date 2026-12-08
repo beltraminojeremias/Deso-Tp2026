@@ -1,1 +1,48 @@
-# Deso-Tp2026
+# Código común
+
+Configuración, utilidades y documentación compartidas por todos los casos de uso (no asignadas a un integrante).
+
+- `backend/miApp/.gitattributes`
+- `backend/miApp/.gitignore`
+- `backend/miApp/.mvn/wrapper/maven-wrapper.properties`
+- `backend/miApp/CONTRATO_API_FRONTEND.md`
+- `backend/miApp/SEGUIMIENTO_CASOS_DE_USO.md`
+- `backend/miApp/Vulnerabilidades_para_consultar_con_el_profesor.txt`
+- `backend/miApp/docx/casos_de_uso_completos_IA.docx`
+- `backend/miApp/mvnw`
+- `backend/miApp/mvnw.cmd`
+- `backend/miApp/pom.xml`
+- `backend/miApp/src/main/java/com/diseno/miApp/ManejoErrores/ApiExceptionHandler.java`
+- `backend/miApp/src/main/java/com/diseno/miApp/MiAppApplication.java`
+- `backend/miApp/src/main/java/com/diseno/miApp/helpers/ManejoErroresHelper.java`
+- `backend/miApp/src/main/java/com/diseno/miApp/helpers/ValidacionesHelper.java`
+- `backend/miApp/src/main/resources/application.properties`
+- `backend/miApp/src/main/resources/schema.sql`
+- `backend/miApp/src/test/java/com/diseno/miApp/MiAppApplicationTests.java`
+- `clases solas.txt`
+- `dao.txt`
+- `documentacion/patrones-de-diseno.docx`
+- `frontend/.env.example`
+- `frontend/.gitignore`
+- `frontend/README.md`
+- `frontend/next-env.d.ts`
+- `frontend/next.config.ts`
+- `frontend/package-lock.json`
+- `frontend/package.json`
+- `frontend/postcss.config.mjs`
+- `frontend/src/app/api/backend/[...path]/route.ts`
+- `frontend/src/app/globals.css`
+- `frontend/src/app/layout.tsx`
+- `frontend/src/app/page.tsx`
+- `frontend/src/features/capabilities.ts`
+- `frontend/src/shared/api/client.ts`
+- `frontend/src/shared/api/errors.ts`
+- `frontend/src/shared/api/index.ts`
+- `frontend/src/shared/hooks/use-action.ts`
+- `frontend/src/shared/hooks/use-service-action.ts`
+- `frontend/src/shared/layout/app-shell.tsx`
+- `frontend/src/shared/navigation/routes.ts`
+- `frontend/src/shared/types/enums.ts`
+- `frontend/src/shared/ui/index.tsx`
+- `frontend/src/shared/ui/unavailable-page.tsx`
+- `frontend/tsconfig.json`
