@@ -52,6 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (!active) return;
+        sessionStorage.removeItem("consultant-session");
         sessionStorage.removeItem("consultant-name");
         router.replace("/login/consultor");
       });
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       } catch {
         // Se limpia el estado del navegador aunque el backend no responda.
       }
+      sessionStorage.removeItem("consultant-session");
       sessionStorage.removeItem("consultant-name");
       setConsultantName("");
       setConsultantSessionReady(false);

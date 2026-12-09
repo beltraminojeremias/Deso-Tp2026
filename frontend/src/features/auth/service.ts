@@ -1,4 +1,4 @@
-import type { CandidateLoginRequest, ConsultantLoginRequest, ConsultantSession, LoginResponse } from "./types";
+import type { CandidateLoginRequest, ConsultantLoginRequest, ConsultantLoginResponse, ConsultantSession, LoginResponse } from "./types";
 import { api } from "@/shared/api";
 
 export async function loginCandidate(body: CandidateLoginRequest): Promise<LoginResponse> {
@@ -6,7 +6,7 @@ export async function loginCandidate(body: CandidateLoginRequest): Promise<Login
 }
 
 export const loginConsultant = (body: ConsultantLoginRequest) =>
-  api.post<ConsultantSession, ConsultantLoginRequest>("login/consultor", body);
+  api.post<ConsultantLoginResponse, ConsultantLoginRequest>("login/consultor", body);
 
 export const getConsultantSession = () =>
   api.get<ConsultantSession>("login/consultor/sesion");

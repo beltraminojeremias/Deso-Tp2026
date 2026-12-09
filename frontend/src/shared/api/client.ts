@@ -8,6 +8,18 @@ function route(path: string) {
   return `${apiBase}/${path.replace(/^\//, "")}`;
 }
 
+// Token del consultor guardado al iniciar sesión (CU01). Se envía en las
+// solicitudes que no indican un token propio, como las del candidato.
+export function consultantToken(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const raw = sessionStorage.getItem("consultant-session");
+    return raw ? (JSON.parse(raw) as { token?: string }).token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function messageForHttpError(status: number, backendMessage?: string): string {
   const safeBackendMessage = backendMessage?.trim();
   switch (status) {
@@ -44,7 +56,8 @@ export async function request<TResponse>(
     const headers: Record<string, string> = body === undefined
       ? { Accept: "application/json" }
       : { Accept: "application/json", "Content-Type": "application/json" };
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const bearer = token ?? consultantToken();
+    if (bearer) headers.Authorization = `Bearer ${bearer}`;
     response = await fetch(url, {
       method,
       cache: "no-store",

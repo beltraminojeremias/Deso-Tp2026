@@ -1,4 +1,5 @@
 import { api } from "@/shared/api";
+import { consultantToken } from "@/shared/api/client";
 import { ApiError } from "@/shared/api/errors";
 import type { ExportCandidate, ExportCandidatesQuery, ExportPosition, ResultExportSearch } from "./types";
 
@@ -35,12 +36,15 @@ function filenameFromDisposition(disposition: string | null): string | null {
 export async function downloadResultsCsv(query: ExportCandidatesQuery): Promise<void> {
   const path = `${endpoint}/puestos/${query.positionId}/csv${toDateQuery(query)}`;
   const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/backend").replace(/\/$/, "");
+  const headers: Record<string, string> = { Accept: "text/csv" };
+  const token = consultantToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   let response: Response;
   try {
     response = await fetch(`${apiBase}/${path}`, {
       method: "GET",
       cache: "no-store",
-      headers: { Accept: "text/csv" },
+      headers,
     });
   } catch {
     throw new ApiError({
