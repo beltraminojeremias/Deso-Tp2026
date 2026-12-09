@@ -50,20 +50,19 @@ public class CU01_AutenticarUsuarioTest {
     void setUp() {
         jwtService = new JwtService(SECRET_32_BYTES);
         autenticarService = new AutenticarService(candidatoRepository, jwtService, passwordEncoder);
-        consultorService = new ConsultorService(consultorRepository);
+        consultorService = new ConsultorService(consultorRepository, passwordEncoder);
     }
 
     @Test
     @DisplayName("01.2 / 01.4 - Consultor escrito en minúsculas se normaliza a MAYÚSCULAS e inicia sesión")
     void consultorEnMinusculasSeNormalizaAMayusculas() {
-        when(consultorRepository.findByNombre("MARTIN")).thenReturn(Optional.empty());
         when(consultorRepository.save(any(Consultor.class))).thenAnswer(inv -> {
             Consultor c = inv.getArgument(0);
             ReflectionTestUtils.setField(c, "id", 10L);
             return c;
         });
 
-        ConsultorSesionResponse sesion = consultorService.obtenerOCrear("  martin  ");
+        ConsultorSesionResponse sesion = consultorService.getSesion("  martin  ");
 
         assertEquals(10L, sesion.idConsultor());
         assertEquals("MARTIN", sesion.nombreConsultor());
@@ -75,7 +74,7 @@ public class CU01_AutenticarUsuarioTest {
     void consultorVacioLanzaError() {
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> consultorService.obtenerOCrear("   ")
+                () -> consultorService.getSesion("   ")
         );
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }

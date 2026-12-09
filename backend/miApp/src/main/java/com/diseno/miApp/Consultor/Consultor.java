@@ -34,6 +34,11 @@ public class Consultor {
         this.usuario = usuario;
         this.contrasenia = contrasenia;
     }
+    public Consultor (String nombre) {
+        this.nombre = nombre;
+        
+    
+    }
 
     public Long getId() {
         return id;

@@ -72,4 +72,27 @@ public class ConsultorService {
                 consultor.getNombre()
         );
     }
+public ConsultorRepository getRepository() {
+        return repository;
+    }
+    public ConsultorSesionResponse getSesion(String nombre) {
+      String mayusculas = normalizarMayusculas(nombre);
+        Consultor consultor = repository.findByNombre(mayusculas)
+                .orElseGet(() -> {
+                    Consultor nuevoConsultor = new Consultor(mayusculas);
+                    return repository.save(nuevoConsultor);
+                });
+
+        return respuesta(consultor);
+    }
+    String normalizarMayusculas(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            throw errorSolicitud("Ingresá tu usuario");
+        }
+        String nombreNormalizado = nombre.trim().toUpperCase();
+        if (nombreNormalizado.length() > 15) {
+            throw errorSolicitud("El usuario no puede superar los 15 caracteres");
+        }
+        return nombreNormalizado;
+    }
 }
