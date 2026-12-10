@@ -18,11 +18,26 @@ public class Consultor {
     @Column(nullable = false, length = 100)
     private String nombre;
 
+    // Identificador de ingreso: único, en mayúsculas y de 15 caracteres como máximo.
+    @Column(nullable = false, length = 15)
+    private String usuario;
+
+    // Se persiste el hash BCrypt, igual que la contraseña del candidato.
+    @Column(nullable = false, length = 255)
+    private String contrasenia;
+
     protected Consultor() {
     }
 
-    public Consultor(String nombre) {
+    public Consultor(String nombre, String usuario, String contrasenia) {
         this.nombre = nombre;
+        this.usuario = usuario;
+        this.contrasenia = contrasenia;
+    }
+    public Consultor (String nombre) {
+        this.nombre = nombre;
+        
+    
     }
 
     public Long getId() {
@@ -31,5 +46,13 @@ public class Consultor {
 
     public String getNombre() {
         return nombre;
+    }
+
+    public String getUsuario() {
+        return usuario;
+    }
+
+    public String getContrasenia() {
+        return contrasenia;
     }
 }

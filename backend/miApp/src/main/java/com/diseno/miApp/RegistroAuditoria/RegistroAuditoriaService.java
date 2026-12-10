@@ -2,9 +2,10 @@ package com.diseno.miApp.RegistroAuditoria;
 
 import com.diseno.miApp.Consultor.Consultor;
 import com.diseno.miApp.Consultor.ConsultorRepository;
-import com.diseno.miApp.Consultor.ConsultorSesion;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,17 +26,22 @@ public class RegistroAuditoriaService {
         this.auditoriaRepository = auditoriaRepository;
     }
 
+    // El consultor se obtiene del JWT; el parámetro session ya no se usa
+    // y se mantiene para no modificar a quienes llaman a este método.
     public Consultor consultorDeSesion(HttpSession session) {
-        Object idEnSesion = session == null
-                ? null
-                : session.getAttribute(ConsultorSesion.ID_ATTRIBUTE);
+        Authentication autenticacion =
+                SecurityContextHolder.getContext().getAuthentication();
+        boolean esConsultor = autenticacion != null
+                && autenticacion.getAuthorities().stream().anyMatch(
+                        rol -> "ROLE_CONSULTOR".equals(rol.getAuthority()));
 
-        if (!(idEnSesion instanceof Long idConsultor)) {
+        if (!esConsultor) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Ingresá como consultor antes de realizar esta baja"
             );
         }
+        Long idConsultor = Long.valueOf(autenticacion.getName());
 
         return consultorRepository.findById(idConsultor)
                 .orElseThrow(() -> new ResponseStatusException(

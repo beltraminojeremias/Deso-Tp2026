@@ -1,12 +1,10 @@
 package com.diseno.miApp.autenticador;
 
-import com.diseno.miApp.Consultor.ConsultorSesion;
 import com.diseno.miApp.Consultor.ConsultorSesionResponse;
 import com.diseno.miApp.Consultor.ConsultorService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import com.diseno.miApp.JWT.JwtService;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
@@ -15,12 +13,15 @@ import jakarta.validation.Valid;
 public class AutenticarController {
     private final AutenticarService autenticarService;
     private final ConsultorService consultorService;
+    private final JwtService jwtService;
 
     public AutenticarController(
             AutenticarService service,
-            ConsultorService consultorService) {
+            ConsultorService consultorService,
+            JwtService jwtService) {
         this.autenticarService=service;
         this.consultorService = consultorService;
+        this.jwtService = jwtService;
     }
   @PostMapping("/candidato")
     public AutenticarResponse autenticarCandidato(
@@ -29,41 +30,28 @@ public class AutenticarController {
       return autenticarService.autenticarCandidato(request);
   }
   @PostMapping("/consultor")
-    public ConsultorSesionResponse ingresarConsultor(
-            @Valid @RequestBody AutenticarConsultorRequest request,
-            HttpSession session
+    public AutenticarConsultorResponse ingresarConsultor(
+            @Valid @RequestBody AutenticarConsultorRequest request
   ){
         ConsultorSesionResponse consultor =
-                consultorService.obtenerOCrear(request.nombre());
-        session.setAttribute(ConsultorSesion.ID_ATTRIBUTE,
-                consultor.idConsultor());
-        return consultor;
+                consultorService.autenticar(
+                        request.usuario(), request.contrasenia());
+        return new AutenticarConsultorResponse(
+                jwtService.generarTokenConsultor(consultor.idConsultor()),
+                consultor.idConsultor(),
+                consultor.nombreConsultor());
   }
 
   @GetMapping("/consultor/sesion")
   public ConsultorSesionResponse obtenerSesionConsultor(
-          HttpServletRequest request) {
-      HttpSession session = request.getSession(false);
-      Object idEnSesion = session == null
-              ? null
-              : session.getAttribute(ConsultorSesion.ID_ATTRIBUTE);
-
-      if (!(idEnSesion instanceof Long idConsultor)) {
-          throw new ResponseStatusException(
-                  HttpStatus.UNAUTHORIZED,
-                  "No hay una sesión de consultor iniciada"
-          );
-      }
-
-      return consultorService.buscarParaSesion(idConsultor);
+          Authentication authentication) {
+      return consultorService.buscarParaSesion(
+              Long.valueOf(authentication.getName()));
   }
 
+  // Con JWT la sesión se cierra en el frontend descartando el token.
   @PostMapping("/consultor/salir")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void cerrarSesionConsultor(HttpServletRequest request) {
-      HttpSession session = request.getSession(false);
-      if (session != null) {
-          session.invalidate();
-      }
+  public void cerrarSesionConsultor() {
   }
 }
