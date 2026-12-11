@@ -164,14 +164,19 @@ VALUES
 COMMIT;
 
 -- ---------------------------------------------------------------------
--- 9. Consultores (opcional, fuera de la transacción)
---    Según el log de arranque la tabla consultor solo tiene "nombre".
---    Si tu entidad tiene más columnas obligatorias, ajustá este INSERT;
---    si falla, el resto de los datos ya quedó guardado.
+-- 9. Consultores (fuera de la transacción)
+--    Usuario: ADMIN / JMARTINEZ  ·  Contraseña: Candidato123 (hash BCrypt)
+--    El usuario se compara en MAYÚSCULAS. Si ya existen, no se duplican.
 -- ---------------------------------------------------------------------
-INSERT INTO consultor (nombre) VALUES
-  ('ANA PEREZ'),
-  ('JUAN MARTINEZ');
+INSERT INTO consultor (nombre, usuario, contrasenia)
+SELECT v.nombre, v.usuario, v.contrasenia
+FROM (VALUES
+  ('ADMINISTRADOR', 'ADMIN',
+   '$2a$10$SWyifn6RPgPWCF7LT/F05eJDrDP4SjwBs5bVf0p1he8Tw4u3COf66'),
+  ('JUAN MARTINEZ', 'JMARTINEZ',
+   '$2a$10$SWyifn6RPgPWCF7LT/F05eJDrDP4SjwBs5bVf0p1he8Tw4u3COf66')
+) AS v(nombre, usuario, contrasenia)
+WHERE NOT EXISTS (SELECT 1 FROM consultor c WHERE c.usuario = v.usuario);
 
 -- Verificación rápida: cada pregunta debe sumar 10
 -- SELECT p.name, SUM(w.ponderacion) FROM pregunta p
