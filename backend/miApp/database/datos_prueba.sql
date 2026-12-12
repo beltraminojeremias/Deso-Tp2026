@@ -1,8 +1,10 @@
 -- =====================================================================
 -- Datos de prueba para la base diseno_1 (pegar en pgAdmin > Query Tool)
 -- ---------------------------------------------------------------------
--- * Ejecutar DESPUÉS de haber levantado el backend al menos una vez
---   (Hibernate crea las tablas y schema.sql los índices únicos).
+-- * Necesita las tablas creadas: lo más simple es usar levantar_bd.ps1 /
+--   levantar_bd.sh, que crean la base, ejecutan crear_esquema.sql y
+--   después este archivo. También sirve haber levantado el backend una
+--   vez (Hibernate crea las tablas y schema.sql los índices únicos).
 -- * No fija IDs: las columnas identity generan su valor solo y las
 --   relaciones se resuelven buscando por código/nombre. Así no hay que
 --   tocar secuencias y funciona aunque ya existan otros registros.

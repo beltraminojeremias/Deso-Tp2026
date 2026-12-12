@@ -52,7 +52,6 @@ export default function FactorResults({ criteria }: { criteria: Criteria }) {
       ]} emptyTitle="No se encontraron factores" emptyDescription="Volvé a la búsqueda y probá otros criterios." />}
       <ErrorMessage error={searchFactors.error ?? listCompetencies.error ?? deleteFactor.error ?? reactivateFactor.error} />
       {(deleteFactor.success || reactivateFactor.success) && <Notice tone="success">{deleteFactor.success || reactivateFactor.success}</Notice>}
-      <Notice tone="warning" title="Auditoría pendiente">El caso de uso requiere registrar quién dio de baja el factor y en qué fecha/hora; esa auditoría no está implementada en el backend.</Notice>
     </Panel>
   </>;
 }

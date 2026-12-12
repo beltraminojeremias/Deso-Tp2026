@@ -28,6 +28,7 @@ Este documento describe lo que el frontend puede consumir del backend tal como e
 | Candidatos | `POST /candidatos/buscar` | `{ id?, nombre?, apellido? }` | Lista de entidades `Candidato` | Disponible (base); devuelve más campos que la búsqueda del flujo de evaluación. |
 | Candidatos | `PUT /candidatos/{id}` | `CandidatoModificarRequest` | Entidad `Candidato` | Disponible (base); el servicio puede reemplazar datos omitidos. |
 | Candidatos | `DELETE /candidatos/{id}` | Sin cuerpo | `204` | Disponible (base); baja lógica según el servicio. |
+| Candidatos (CU006) | `POST /candidatos/importar` | `multipart/form-data`, campo `archivo` (CSV `;`) | `{ creados, actualizados, eliminados, omitidos }`; con filas inválidas `400` con `errores: [{ campo: "Fila N", mensaje }]` y no importa nada | Disponible. |
 | Empresas | `POST /Empresa/crear` | `{ nombre }` | Entidad `Empresa` | Disponible (base). |
 | Empresas | `PUT /Empresa/modificar/{id}` | `{ nombre }` | Entidad `Empresa` | Disponible (base); falta validar nombre vacío en backend. |
 | Empresas | `POST /Empresa/buscar` | `{ id?, nombre? }` | Lista de entidades `Empresa` | Disponible (base); no hay `GET` de listado. |
@@ -76,7 +77,6 @@ Este documento describe lo que el frontend puede consumir del backend tal como e
 |---|---|---|
 | Completar cuestionario | Hay lógica en servicios para acceder, guardar respuestas parciales y finalizar bloques, pero no hay controller. | No conectar ni simular; dejar registrada como pendiente. |
 | Reporte comparativo individual | No se encontró implementación del CU027. | Pendiente; no mostrar como disponible. |
-| Importar candidatos CSV | No se encontró el flujo CU006. | Pendiente. |
 | Exportar resultados CSV | No se encontró el flujo CU007. | Pendiente. |
 | Cierre periódico de cuestionarios | No se encontró el proceso CU032. | Pendiente. |
 | Generación de preguntas con IA | No se encontró el flujo CU033. | Pendiente. |

@@ -13,7 +13,6 @@ Documento de trabajo para comparar la implementación del backend con el enuncia
 | CU | Caso de uso | Estado | Estado observado en el código |
 |---|---|---|---|
 | 001 | Autenticar usuario | Pendiente | `AutenticarService` devuelve `null` para candidato y consultor. `SeguridadConfig` permite todas las solicitudes; faltan autenticación, autorización por perfil y validación LDAP del consultor. |
-| 006 | Importar candidatos | Pendiente | No se encontró el flujo de importación CSV. |
 | 007 | Exportar resultados | Pendiente | No se encontró el flujo de exportación CSV. |
 | 026 | Completar cuestionario | Parcial | Hay lógica para buscar el cuestionario, guardar respuestas parciales, finalizar bloques y calcular el resultado. Faltan validaciones de acceso/plazos y selección/asignación de preguntas; esos métodos todavía no están implementados. No se encontró un controlador para este flujo. |
 | 027 | Emitir reporte comparativo | Pendiente | No se encontró una implementación que compare los resultados del candidato con los requisitos del puesto y entregue el reporte de este CU. |
@@ -24,6 +23,7 @@ Documento de trabajo para comparar la implementación del backend con el enuncia
 
 | CU | Caso de uso | Estado | Implementación y puntos pendientes |
 |---|---|---|---|
+| 006 | Importar candidatos | Revisar | `POST /candidatos/importar` (multipart, campo `archivo`) en `CandidatoController`; `CandidatoCsvParser` lee el CSV `;` con encabezado y las 11 columnas del CU, y `CandidatoService.importarCandidatos` usa el nro de candidato como clave: crea, actualiza (y reactiva) o da de baja lógica si `Eliminado=True`. Devuelve creados/actualizados/eliminados (+ omitidos). Es transaccional y todo o nada: con filas inválidas responde `400` con el error de cada fila. Los candidatos nuevos reciben como contraseña provisoria su nro de documento (el CSV no trae contraseña). Pantalla `/importar-candidatos` con indicador de avance. |
 | 008 | Gestionar puestos o funciones | Revisar | Hay endpoints para listar, buscar, consultar, reactivar, crear, modificar y dar de baja puestos. Falta cotejar filtros y navegación requeridos. |
 | 009 | Dar de alta puesto o función | Revisar | Se validan código y nombre no vacíos, Empresa existente, al menos una característica, Competencia existente por característica y ponderación de 0 a 10. Hay índices únicos para código/nombre y para Puesto–Competencia. Falta cotejar los campos obligatorios con el enunciado y reforzar en base de datos las relaciones/campos que deban ser `NOT NULL`. |
 | 010 | Modificar puesto o función | Revisar | `PATCH` admite nombre, descripción, Empresa y características; el código no se modifica. La operación es transaccional y reemplaza características si se envía esa lista. Falta cotejar campos modificables y semántica de listas omitidas/vacías con el enunciado. |

@@ -7,6 +7,9 @@ import jakarta.persistence.criteria.Predicate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 import static com.diseno.miApp.helpers.ManejoErroresHelper.errorNoEncontrado;
@@ -201,5 +204,87 @@ public class CandidatoService {
         candidato.setUpdatedAt(LocalDateTime.now());
 
         candidatoRepository.save(candidato);
+    }
+
+    /**
+     * CU006 – Importar Candidatos desde el CSV del sistema de candidatos y CV.
+     * La clave única de cada fila es el nro de candidato:
+     * si no existe se crea, si existe se actualiza y si la columna Eliminado
+     * es True se da de baja lógica. Si alguna fila es inválida no se importa nada.
+     */
+    @Transactional
+    public ImportacionCandidatosResponse importarCandidatos(byte[] contenidoCsv) {
+        List<CandidatoCsvParser.FilaCandidatoCsv> filas = CandidatoCsvParser.leer(contenidoCsv);
+
+        Map<String, Candidato> existentes = new HashMap<>();
+        candidatoRepository.findByNumeroCandidatoIn(
+                filas.stream().map(CandidatoCsvParser.FilaCandidatoCsv::numeroCandidato).toList()
+        ).forEach(c -> existentes.put(c.getNumeroCandidato(), c));
+
+        List<ImportacionCandidatosException.ErrorFila> errores = new ArrayList<>();
+        for (CandidatoCsvParser.FilaCandidatoCsv fila : filas) {
+            if (fila.eliminado()) {
+                continue;
+            }
+            Candidato existente = existentes.get(fila.numeroCandidato());
+            if (candidatoRepository.existeNombreYApellido(
+                    fila.nombre(), fila.apellido(), existente == null ? null : existente.getId())) {
+                errores.add(new ImportacionCandidatosException.ErrorFila(fila.fila(),
+                        "Ya existe otro candidato llamado " + fila.nombre() + " " + fila.apellido()));
+            }
+        }
+        if (!errores.isEmpty()) {
+            throw new ImportacionCandidatosException(
+                    "El archivo tiene errores. No se importó ningún candidato", errores);
+        }
+
+        int creados = 0;
+        int actualizados = 0;
+        int eliminados = 0;
+        int omitidos = 0;
+        LocalDateTime ahora = LocalDateTime.now();
+        List<Candidato> aGuardar = new ArrayList<>();
+
+        for (CandidatoCsvParser.FilaCandidatoCsv fila : filas) {
+            Candidato candidato = existentes.get(fila.numeroCandidato());
+
+            if (fila.eliminado()) {
+                if (candidato == null || Boolean.FALSE.equals(candidato.getEstaActivo())) {
+                    omitidos++;
+                    continue;
+                }
+                candidato.setEstaActivo(false);
+                candidato.setUpdatedAt(ahora);
+                aGuardar.add(candidato);
+                eliminados++;
+                continue;
+            }
+
+            if (candidato == null) {
+                candidato = new Candidato();
+                candidato.setNumeroCandidato(fila.numeroCandidato());
+                // Contraseña provisoria: el nro de documento. El consultor puede cambiarla.
+                candidato.setContrasenia(passwordEncoder.encode(fila.numeroDocumento()));
+                candidato.setCreatedAt(ahora);
+                creados++;
+            } else {
+                candidato.setUpdatedAt(ahora);
+                actualizados++;
+            }
+            candidato.setApellido(fila.apellido());
+            candidato.setNombre(fila.nombre());
+            candidato.setNumeroDocumento(fila.numeroDocumento());
+            candidato.setTipoDocumento(fila.tipoDocumento());
+            candidato.setFechaNacimiento(fila.fechaNacimiento());
+            candidato.setGenero(fila.genero());
+            candidato.setNacionalidad(fila.nacionalidad());
+            candidato.setEmail(fila.email());
+            candidato.setEscolaridad(fila.escolaridad());
+            candidato.setEstaActivo(true);
+            aGuardar.add(candidato);
+        }
+
+        candidatoRepository.saveAll(aGuardar);
+        return new ImportacionCandidatosResponse(creados, actualizados, eliminados, omitidos);
     }
 }

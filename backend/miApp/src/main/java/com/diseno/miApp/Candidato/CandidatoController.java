@@ -5,7 +5,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.Locale;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import static com.diseno.miApp.helpers.ManejoErroresHelper.errorSolicitud;
 import java.util.List;
 import com.diseno.miApp.Nacionalidad.Nacionalidad;
 
@@ -64,5 +69,24 @@ public class CandidatoController {
         candidatoService.darBajaCandidato(id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * CU006 – Importar Candidatos. Recibe el CSV (multipart, campo "archivo")
+     * y devuelve la cantidad de candidatos creados, actualizados y eliminados.
+     */
+    @PostMapping(path = "/importar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ImportacionCandidatosResponse> importarCandidatos(
+            @RequestPart("archivo") MultipartFile archivo) throws IOException {
+
+        String nombre = archivo.getOriginalFilename();
+        if (archivo.isEmpty()) {
+            throw errorSolicitud("El archivo está vacío");
+        }
+        if (nombre != null && !nombre.toLowerCase(Locale.ROOT).endsWith(".csv")) {
+            throw errorSolicitud("El archivo debe tener extensión .csv");
+        }
+
+        return ResponseEntity.ok(candidatoService.importarCandidatos(archivo.getBytes()));
     }
 }

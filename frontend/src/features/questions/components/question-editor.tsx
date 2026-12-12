@@ -32,7 +32,6 @@ export function QuestionEditor({ mode, question }: { mode: EditorMode; question?
   } : emptyForm);
   const [weights, setWeights] = useState<Record<number, string>>({});
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [showAiNotice, setShowAiNotice] = useState(false);
   const [createdName, setCreatedName] = useState<string | null>(null);
   const [updateDone, setUpdateDone] = useState(false);
   const competencyList = useCompetencies();
@@ -194,12 +193,11 @@ export function QuestionEditor({ mode, question }: { mode: EditorMode; question?
         <SelectField label="Opción de respuesta *" value={form.opcionId} onChange={(event) => { setForm({ ...form, opcionId: event.target.value }); setWeights({}); setValidationErrors([]); }}><option value="">Seleccionar…</option>{selectableOptions.map((item) => <option value={item.id} key={item.id}>{item.nombre}</option>)}</SelectField>
         {needsWeights && selectedOption && <div className="rounded-lg border border-[var(--color-border)]"><div className="border-b border-[var(--color-border)] bg-slate-50 px-4 py-3"><h3 className="text-sm font-semibold">Ponderaciones de “{selectedOption.nombre}”</h3><p className="mt-1 text-xs text-slate-500">La suma debe ser exactamente 10. El orden y la descripción vienen de la opción y no se editan acá.</p></div><div className="grid gap-3 p-4">{(selectedOption.detalles ?? []).map((detail) => <div key={detail.id} className="grid items-center gap-3 sm:grid-cols-[70px_1fr_150px]"><span className="text-sm text-slate-500">Orden {detail.ordenVisualizacion}</span><span className="text-sm">{detail.descripcion}</span><Field aria-label={`Ponderación para ${detail.descripcion}`} label="Ponderación" type="number" min="0" step="any" value={weights[detail.id] ?? ""} onChange={(event) => { setWeights({ ...weights, [detail.id]: event.target.value }); setValidationErrors([]); }} /></div>)}</div></div>}
         {isUpdate && <Notice tone="info">La modificación puede cambiar el nombre, texto, descripción y opción. Si cambiás la opción, tenés que ponderar todos sus detalles y sumar 10. La API actual no permite borrar una descripción existente con un valor vacío.</Notice>}
-        {showAiNotice && <Notice tone="warning" title="Generación con IA no disponible">El CU033 todavía no tiene endpoint en el backend. Podés completar la pregunta manualmente.</Notice>}
         <ValidationSummary errors={validationErrors} />
         <ErrorMessage error={createQuestion.error} />
         <ErrorMessage error={updateQuestion.error} />
         {(createQuestion.success || updateQuestion.success) && <Notice tone="success">{createQuestion.success || updateQuestion.success}</Notice>}
-        <div className="flex flex-wrap justify-between gap-3"><div className="flex flex-wrap gap-2">{!isUpdate && <Button type="button" variant="secondary" onClick={() => setShowAiNotice(true)}>Generar con IA</Button>}<Button type="button" variant="secondary" onClick={() => router.push("/administracion/preguntas")}>Cancelar</Button></div><Button type="submit" disabled={createQuestion.isPending || updateQuestion.isPending}>{createQuestion.isPending || updateQuestion.isPending ? "Guardando…" : "Aceptar"}</Button></div>
+        <div className="flex flex-wrap justify-between gap-3"><div className="flex flex-wrap gap-2">{!isUpdate && <Button type="button" variant="secondary" onClick={() => router.push("/administracion/generar-preguntas")}>Generar con IA</Button>}<Button type="button" variant="secondary" onClick={() => router.push("/administracion/preguntas")}>Cancelar</Button></div><Button type="submit" disabled={createQuestion.isPending || updateQuestion.isPending}>{createQuestion.isPending || updateQuestion.isPending ? "Guardando…" : "Aceptar"}</Button></div>
         <p className="text-xs text-slate-500">CU021 · Enter confirma el botón principal. Shift+Tab permite volver al campo anterior.</p>
       </form>}
     </Panel>

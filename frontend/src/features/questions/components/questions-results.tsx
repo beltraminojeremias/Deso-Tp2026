@@ -15,7 +15,6 @@ export default function QuestionsResults({ criteria }: { criteria: Criteria }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [removedName, setRemovedName] = useState("");
-  const [auditMissing, setAuditMissing] = useState(false);
   const searchQuestions = useQuestionSearch();
   const deleteQuestion = useDeleteQuestion();
 
@@ -43,7 +42,6 @@ export default function QuestionsResults({ criteria }: { criteria: Criteria }) {
     if (result) {
       setRows((current) => current.filter((item) => item.id !== question.id));
       setRemovedName(question.name);
-      setAuditMissing(true);
     }
   }
 
@@ -65,7 +63,7 @@ export default function QuestionsResults({ criteria }: { criteria: Criteria }) {
         <div className="flex items-center gap-2"><Button variant="secondary" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Anterior</Button><span>Página {page} de {pageCount}</span><Button variant="secondary" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)}>Siguiente</Button><label className="ml-2">Mostrar <select className="ml-1 rounded border px-2 py-1" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option></select></label></div>
       </div>}
       <ErrorMessage error={searchQuestions.error ?? deleteQuestion.error} />
-      {removedName && <Notice tone="success" title="Baja realizada">La pregunta “{removedName}” fue dada de baja. El backend todavía no registra la auditoría de usuario, fecha y hora requerida por el caso de uso.<Button className="ml-3" variant="secondary" onClick={() => { setRemovedName(""); setAuditMissing(false); }}>Aceptar</Button>{auditMissing && <span className="sr-only">Auditoría pendiente.</span>}</Notice>}
+      {removedName && <Notice tone="success" title="Baja realizada">La pregunta “{removedName}” fue dada de baja.<Button className="ml-3" variant="secondary" onClick={() => { setRemovedName(""); }}>Aceptar</Button></Notice>}
     </Panel>
   </>;
 }

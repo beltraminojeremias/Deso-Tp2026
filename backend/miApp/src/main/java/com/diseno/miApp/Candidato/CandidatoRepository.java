@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Query;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import com.diseno.miApp.tipoDocumento.TipoDocumento;
 
@@ -27,6 +29,8 @@ public interface CandidatoRepository
             @Param("apellido") String apellido,
             @Param("id") Long id
     );
+
+    List<Candidato> findByNumeroCandidatoIn(Collection<String> numerosCandidato);
 
     Optional<Candidato> findFirstByTipoDocumentoAndNumeroDocumentoAndEstaActivoTrue(
             TipoDocumento tipoDocumento,

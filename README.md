@@ -22,26 +22,62 @@ Trabajo práctico de **Desarrollo de Software 2026**. El sistema implementa los 
 
 ## 2. Base de datos
 
-### 2.1 Crear la base
+### 2.1 Levantar la base con el script (recomendado)
+
+Con PostgreSQL iniciado, un solo comando crea la base `diseno_1`, todas las tablas (con sus índices y claves) y carga los datos de prueba. **No hace falta levantar el backend antes.**
+
+**Windows (PowerShell):**
+
+```powershell
+cd backend/miApp/database
+.\levantar_bd.ps1
+```
+
+> Si PowerShell bloquea el script por la política de ejecución: `powershell -ExecutionPolicy Bypass -File .\levantar_bd.ps1`
+
+**Linux / macOS / Git Bash:**
+
+```bash
+cd backend/miApp/database
+./levantar_bd.sh
+```
+
+| Opción (PowerShell / Bash) | Qué hace |
+|----------------------------|----------|
+| `-Recrear` / `--recrear` | Borra la base y la vuelve a crear desde cero (pierde los datos) |
+| `-SinDatos` / `--sin-datos` | Crea solo las tablas, sin el seed |
+| `-Base`, `-Usuario`, `-Servidor`, `-Puerto` / `DB_NAME`, `DB_USER`, `DB_HOST`, `DB_PORT` | Cambian la conexión (por defecto `diseno_1`, `postgres`, `localhost`, `5432`) |
+
+La contraseña de `postgres` se toma de `PGPASSWORD`, de `DB_PASSWORD` (la misma variable que usa el backend) o de `pgpass.conf`; si no hay ninguna, el script la pide. Necesita `psql` en el `PATH` (en Windows el script también lo busca en `C:\Program Files\PostgreSQL\*\bin`).
+
+Si la base ya tiene tablas, el script no toca nada y avisa que se use `-Recrear`.
+
+Archivos que usa (en `backend/miApp/database/`):
+
+| Archivo | Contenido |
+|---------|-----------|
+| `crear_esquema.sql` | Esquema completo: tablas, identities, índices únicos, claves foráneas y `CHECK` de los enums |
+| `datos_prueba.sql` | Seed (sección 2.3) |
+| `levantar_bd.ps1` / `levantar_bd.sh` | Ejecutan los dos anteriores en orden |
+
+> `crear_esquema.sql` se generó con `pg_dump --schema-only` sobre una base creada por el backend, así que coincide con las entidades JPA: al arrancar, Hibernate (`ddl-auto=update`) no necesita modificar nada. Si se cambian entidades, conviene regenerarlo de la misma forma.
+
+### 2.2 Alternativa manual (sin el script)
 
 ```bash
 psql -U postgres -c "CREATE DATABASE diseno_1;"
 ```
 
-### 2.2 Crear las tablas
+Después hay dos caminos para crear las tablas:
 
-Las tablas se crean **al ejecutar el backend**, no al compilarlo: `mvn compile`, `mvn package` o "Build" en el IDE **no crean tablas**. Al arrancar la aplicación:
-
-1. Hibernate (`spring.jpa.hibernate.ddl-auto=update`) crea las tablas a partir de las entidades JPA.
-2. Después se ejecuta `backend/miApp/src/main/resources/schema.sql` (`spring.sql.init.mode=always`), que crea las tablas `consultor` y `registro_auditoria` y los índices únicos de negocio.
-
-Por eso hay que **levantar el backend una vez** (sección 3) antes de cargar el seed.
+- **Con el archivo:** `psql -U postgres -d diseno_1 -f backend/miApp/database/crear_esquema.sql`
+- **Con el backend:** las tablas se crean **al ejecutar el backend**, no al compilarlo (`mvn compile`, `mvn package` o "Build" en el IDE **no crean tablas**). Al arrancar, Hibernate (`spring.jpa.hibernate.ddl-auto=update`) crea las tablas a partir de las entidades y luego se ejecuta `src/main/resources/schema.sql` (`spring.sql.init.mode=always`), que crea las tablas `consultor` y `registro_auditoria` y los índices únicos de negocio.
 
 > Si alguna vez una columna enum quedó con otro tipo, ejecutar una sola vez `backend/miApp/database/fix_candidato_enums.sql`.
 
 ### 2.3 Cargar los datos de prueba (seed)
 
-Con el backend levantado al menos una vez:
+El script de la sección 2.1 ya lo carga. Para hacerlo a mano, con las tablas creadas:
 
 ```bash
 psql -U postgres -d diseno_1 -f backend/miApp/database/datos_prueba.sql
@@ -124,7 +160,7 @@ Si arrancó bien, la consola muestra `Started MiAppApplication in X seconds` y l
 | Síntoma en la consola | Causa | Solución |
 |-----------------------|-------|----------|
 | `password authentication failed for user "postgres"` | `DB_PASSWORD` no está definida o es incorrecta | Definirla (ver 3.2) |
-| `database "diseno_1" does not exist` | No se creó la base | Paso 2.1 |
+| `database "diseno_1" does not exist` | No se creó la base | Sección 2.1 |
 | `Connection refused` en el puerto 5432 | PostgreSQL no está corriendo | Iniciar el servicio `postgresql-x64-XX` en *Servicios* de Windows |
 | Error con `seguridad.jwt.secret` / `JWT_SECRET` | Falta el secreto o tiene menos de 32 caracteres | Definir `JWT_SECRET` (ver 3.2) |
 | `Port 8080 was already in use` | Ya hay otra instancia corriendo | Cerrar la otra instancia |
@@ -187,7 +223,8 @@ Servicios con más del 80 % de cobertura de líneas, entre otros:
 | `PreguntaIAService` | 89,9 % |
 | `GestionOpcionRespuestaService` | 86,9 % |
 | `GestionPuestoService` | 82,9 % |
-| `CandidatoService` | 81,6 % |
+| `CandidatoService` | 88,1 % |
+| `CandidatoCsvParser` | 92,3 % |
 
 > `MiAppApplicationTests` levanta el contexto completo de Spring, así que necesita la base de datos y las variables de entorno configuradas.
 
@@ -230,7 +267,62 @@ curl -X POST http://localhost:8080/login/candidato \
 
 ### CU06 — Importar candidatos
 
-> ⚠️ **Pendiente:** todavía no existe el endpoint de importación masiva (CSV). Por ahora el alta individual de candidatos se hace con:
+`POST /candidatos/importar`, con `multipart/form-data` y el archivo en el campo `archivo` (máximo 5 MB).
+
+**Formato del CSV** (requerimientos especiales del CU): la primera fila tiene los nombres de las columnas y el separador es punto y coma (`;`). Columnas, en este orden:
+
+```text
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+```
+
+| Columna | Valores | Obligatoria |
+|---------|---------|-------------|
+| Nro candidato | Hasta 50 caracteres. **Clave única** de cada fila | Sí |
+| Apellido, Nombre | Texto | Sí |
+| Nro documento | Letras y números, sin puntos | Sí |
+| Tipo documento | `DNI`, `LE`, `LC`, `PP` | Sí |
+| Fecha de nacimiento | `aaaa-mm-dd` | No |
+| Género | `H` / `M` | No |
+| Nacionalidad | Código ISO de dos letras (`AR`) o nombre del país (`Argentina`) | No |
+| Email, Escolaridad | Texto | No |
+| Eliminado | `True` / `False` | Sí |
+
+Qué hace con cada fila, según el nro de candidato:
+
+| Situación | Resultado | Se cuenta en |
+|-----------|-----------|--------------|
+| No existe y `Eliminado=False` | Se crea el candidato. Su **contraseña provisoria es el nro de documento** (el CSV no trae contraseña) | `creados` |
+| Existe y `Eliminado=False` | Se actualizan sus datos (si estaba dado de baja, se reactiva) | `actualizados` |
+| Existe, activo, y `Eliminado=True` | Baja lógica | `eliminados` |
+| No existe o ya estaba de baja, y `Eliminado=True` | No se hace nada | `omitidos` |
+
+- La importación es **todo o nada** (transaccional): si alguna fila es inválida (columna obligatoria vacía, tipo de documento, fecha o género incorrectos, nro de candidato repetido en el archivo, nombre y apellido que ya tiene otro candidato, etc.) no se importa ninguna y se responde `400` con el error de cada fila.
+- Acepta archivos UTF-8 (con o sin BOM) y los que guarda Excel en Windows (Windows-1252), valores entre comillas y fin de línea CRLF.
+- Los textos se guardan en MAYÚSCULAS, como en el alta manual.
+
+Archivo de ejemplo: `backend/miApp/database/candidatos_importacion_ejemplo.csv` (actualiza `C-001`, crea `C-004` y `C-005`, y da de baja `C-002` del seed).
+
+```bash
+curl -X POST http://localhost:8080/candidatos/importar \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "archivo=@backend/miApp/database/candidatos_importacion_ejemplo.csv"
+# {"creados":2,"actualizados":1,"eliminados":1,"omitidos":0}
+```
+
+Respuesta con errores:
+
+```json
+{
+  "status": 400,
+  "mensaje": "El archivo tiene errores. No se importó ningún candidato",
+  "errores": [
+    { "campo": "Fila 3", "mensaje": "Tipo documento 'XX' no es válido (DNI, LE, LC o PP)" },
+    { "campo": "Fila 3", "mensaje": "Fecha de nacimiento '15/01/1990' no tiene el formato aaaa-mm-dd" }
+  ]
+}
+```
+
+ABM individual de candidatos:
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
@@ -462,7 +554,7 @@ Requiere `OPENAI_API_KEY`.
 | CU | Ruta en el frontend |
 |----|---------------------|
 | 01 | `/login/consultor`, `/login/candidato` |
-| 06 | `/importar-candidatos` (pendiente) · ABM de candidatos en `/candidatos` |
+| 06 | `/importar-candidatos` (selección del CSV, indicador de avance y estadística final) · ABM de candidatos en `/candidatos` |
 | 09 | `/puestos`, `/puestos/nuevo` |
 | 13 | `/administracion/competencias` |
 | 17 | `/administracion/factores` |
@@ -504,3 +596,4 @@ El manejo de errores está centralizado en `ManejoErrores/ApiExceptionHandler`, 
 - `backend/miApp/docx/casos_de_uso_completos_IA.docx`: casos de uso.
 - `backend/miApp/CONTRATO_API_FRONTEND.md`: contrato entre la API y el frontend.
 - Diagramas de clases (PlantUML): `dao.txt` y `clases solas.txt`.
+- `backend/miApp/database/`: script para levantar la base (`levantar_bd.ps1` / `levantar_bd.sh`), esquema (`crear_esquema.sql`), seed (`datos_prueba.sql`) y CSV de ejemplo del CU06.

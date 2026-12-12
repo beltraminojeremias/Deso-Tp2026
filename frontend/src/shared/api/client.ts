@@ -53,7 +53,9 @@ export async function request<TResponse>(
   let response: Response;
 
   try {
-    const headers: Record<string, string> = body === undefined
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+    // Con FormData el navegador arma el Content-Type multipart con su boundary.
+    const headers: Record<string, string> = body === undefined || isFormData
       ? { Accept: "application/json" }
       : { Accept: "application/json", "Content-Type": "application/json" };
     const bearer = token ?? consultantToken();
@@ -62,7 +64,7 @@ export async function request<TResponse>(
       method,
       cache: "no-store",
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError({
@@ -109,6 +111,7 @@ export async function request<TResponse>(
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T, B = unknown>(path: string, body: B) => request<T>("POST", path, body),
+  postForm: <T>(path: string, form: FormData) => request<T>("POST", path, form),
   postWithToken: <T, B = unknown>(path: string, body: B, token: string) => request<T>("POST", path, body, token),
   patchWithToken: <T, B = unknown>(path: string, body: B, token: string) => request<T>("PATCH", path, body, token),
   put: <T, B = unknown>(path: string, body: B) => request<T>("PUT", path, body),
