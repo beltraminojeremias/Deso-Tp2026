@@ -1,5 +1,6 @@
 package com.diseno.miApp.ManejoErrores;
 
+import com.diseno.miApp.Candidato.ImportacionCandidatosException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import tools.jackson.databind.exc.InvalidFormatException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
@@ -255,5 +259,50 @@ public class ApiExceptionHandler {
 
         return ResponseEntity.status(status).body(body);
     }
-}
 
+    @ExceptionHandler(ImportacionCandidatosException.class)
+    public ResponseEntity<ErrorResponse> manejarErrorImportacion(
+            ImportacionCandidatosException exception) {
+
+        List<ErrorCampo> errores = exception.getErrores().stream()
+                .map(error -> new ErrorCampo(
+                        "Fila " + error.fila(),
+                        error.mensaje()
+                ))
+                .toList();
+
+        ErrorResponse body = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                exception.getMessage(),
+                errores
+        );
+
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler({
+            MissingServletRequestPartException.class,
+            MultipartException.class
+    })
+    public ResponseEntity<ErrorResponse> manejarArchivoFaltante(Exception exception) {
+        ErrorResponse body = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Debe seleccionar un archivo CSV para importar",
+                List.of()
+        );
+
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> manejarArchivoDemasiadoGrande(
+            MaxUploadSizeExceededException exception) {
+        ErrorResponse body = new ErrorResponse(
+                HttpStatus.CONTENT_TOO_LARGE.value(),
+                "El archivo supera el tamaño máximo permitido (5 MB)",
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(body);
+    }
+}

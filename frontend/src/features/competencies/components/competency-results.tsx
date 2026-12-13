@@ -39,7 +39,6 @@ export default function CompetencyResults({ criteria }: { criteria: Criteria }) 
       ]} emptyTitle="No se encontraron competencias" emptyDescription="Volvé a la búsqueda y probá otros criterios." />}
       <ErrorMessage error={searchCompetencies.error ?? deleteCompetency.error ?? reactivateCompetency.error} />
       {(deleteCompetency.success || reactivateCompetency.success) && <Notice tone="success" title={deleteCompetency.success || reactivateCompetency.success || undefined}>La acción se completó.</Notice>}
-      <Notice tone="warning" title="Auditoría pendiente">El caso de uso requiere registrar el usuario y la fecha/hora de la baja; esa auditoría no está implementada en el backend.</Notice>
     </Panel>
   </>;
 }

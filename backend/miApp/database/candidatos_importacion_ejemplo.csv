@@ -1,0 +1,5 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+C-001;FERNANDEZ;LUCIA;38123456;DNI;1994-05-10;M;AR;lucia.fernandez@mail.com;UNIVERSITARIO COMPLETO;False
+C-004;SOSA;DIEGO;41555666;DNI;1999-08-21;H;AR;diego.sosa@mail.com;UNIVERSITARIO EN CURSO;False
+C-005;MARTINS;JOAO;FA987654;PP;1992-11-03;H;Brasil;joao.martins@mail.com;TERCIARIO;False
+C-002;GOMEZ;MARTIN;40234567;DNI;1997-02-01;H;AR;;;True

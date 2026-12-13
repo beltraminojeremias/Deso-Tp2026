@@ -21,3 +21,4 @@ export type CreateCandidateRequest = Omit<Candidate, "id" | "estaActivo" | "upda
 export type UpdateCandidateRequest = Omit<CreateCandidateRequest, "createdAt" | "contrasenia"> & { contrasenia?: string };
 export type CandidateCreatedResponse = Omit<Candidate, "estaActivo" | "createdAt" | "updatedAt">;
 export type NationalityOption = { codigo: Nacionalidad; nombre: string };
+export type CandidateImportResult = { creados: number; actualizados: number; eliminados: number; omitidos: number };
