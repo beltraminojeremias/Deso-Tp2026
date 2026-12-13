@@ -1,0 +1,232 @@
+@startuml
+
+hide methods
+skinparam classAttributeIconSize 0
+
+class Consultor {
+  - id : Long
+  - nombre : String
+}
+
+class Candidato {
+  - id : Long
+  - numeroCandidato : String
+  - nombre : String
+  - apellido : String
+  - tipoDocumento : TipoDocumento
+  - numeroDocumento : String
+  - contrasenia : String
+  - fechaNacimiento : LocalDate
+  - genero : Genero
+  - nacionalidad : Nacionalidad
+  - email : String
+  - escolaridad : String
+  - estaActivo : Boolean
+  - createdAt : LocalDateTime
+  - updatedAt : LocalDateTime
+}
+
+class Empresa {
+  - id : Long
+  - nombre : String
+}
+
+class Puesto {
+  - id : Long
+  - codigo : String
+  - nombre : String
+  - descripcion : String
+  - estaActiva : Boolean
+}
+
+class CaracteristicasPuesto {
+  - id : Long
+  - ponderacion : Integer
+}
+
+class Competencia {
+  - id : Long
+  - codigo : String
+  - nombre : String
+  - Descripcion : String
+  - estaActivo : Boolean
+}
+
+class Factor {
+  - id : Long
+  - codigo : String
+  - nombre : String
+  - descripcion : String
+  - nroOrden : Integer
+  - estaActvivo : boolean
+}
+
+class Pregunta {
+  - id : Long
+  - name : String
+  - textoPregunta : String
+  - descripcion : String
+  - estaActivo : Boolean
+}
+
+class OpcionRespuesta {
+  - id : Long
+  - nombre : String
+  - descripcion : String
+  - estaActivo : Boolean
+}
+
+class DetalleOpcionRespuesta {
+  - id : Long
+  - descrpicion : String
+  - ordenVisualizacion : Integer
+}
+
+class PreguntaOpcionPonderacion {
+  - id : Long
+  - ponderacion : Integer
+}
+
+class Cuestionario {
+  - id : Long
+  - estadoCuestionario : EstadoCuestionario
+  - claveIngreso : String
+  - fechaCreacion : LocalDateTime
+  - fechaInicio : LocalDateTime
+  - fechaRealizacion : LocalDateTime
+  - fechaLimiteActivo : LocalDateTime
+  - fechaLimiteFinalizacion : LocalDateTime
+  - ultimoIngreso : LocalDateTime
+  - cantidadAccesos : Integer
+  - fechaCambioEstado : LocalDateTime
+}
+
+class ModeloCuestionario {
+  - id : Long
+  - idPuestoOriginal : Long
+  - nombrePuesto : String
+  - fechaCreacion : LocalDateTime
+}
+
+class ModeloCompetencia {
+  - id : Long
+  - idCompetenciaOriginal : Long
+  - codigoCompetencia : String
+  - nombreCompetencia : String
+  - ponderacionMinima : Integer
+}
+
+class ModeloPregunta {
+  - id : Long
+  - idPreguntaOriginal : Long
+  - idFactorOriginal : Long
+  - idCompetenciaOriginal : Long
+  - nombreFactor : String
+  - nombreCompetencia : String
+  - nombrePregunta : String
+  - texto : String
+  - descripcion : String
+  - bloque : Integer
+  - orden : Integer
+}
+
+class ModeloOpcion {
+  - id : Long
+  - idDetalleOriginal : Long
+  - descripcion : String
+  - ordenVisualizacion : Integer
+  - ponderacion : Integer
+}
+
+class RespuestaPreguntaCuestionario {
+  - id : Long
+  - fechaRespuesta : LocalDate
+}
+
+class RegistroAuditoria {
+  - id : Long
+  - tipoOperacion : TipoOperacionAuditoria
+  - tipoEntidad : TipoEntidadAuditoria
+  - idEntidad : Long
+  - nombreEntidad : String
+  - fechaHora : LocalDateTime
+}
+
+enum EstadoCuestionario {
+  ACTIVO
+  EN_PROCESO
+  COMPLETO
+  INCOMPLETO
+  SIN_CONTESTAR
+}
+
+enum Genero {
+  H
+  M
+}
+
+enum TipoDocumento {
+  DNI
+  LE
+  LC
+  PP
+}
+
+enum Nacionalidad {
+}
+
+enum TipoOperacionAuditoria {
+  BAJA_LOGICA
+}
+
+enum TipoEntidadAuditoria {
+  PUESTO
+  COMPETENCIA
+  FACTOR
+  PREGUNTA
+}
+
+Empresa "1" <-- "0..*" Puesto : empresa
+
+Puesto "1" <-- "0..*" CaracteristicasPuesto : puesto
+Competencia "1" <-- "0..*" CaracteristicasPuesto : competencia
+
+Competencia "1" <-- "0..*" Factor : competencia
+Factor "1" <-- "0..*" Pregunta : factor
+
+OpcionRespuesta "1" <-- "0..*" Pregunta : opcionRespuesta
+OpcionRespuesta "1" <-- "0..*" DetalleOpcionRespuesta : opcionRespuesta
+Pregunta "1" <-- "0..*" PreguntaOpcionPonderacion : pregunta
+DetalleOpcionRespuesta "1" <-- "0..*" PreguntaOpcionPonderacion : detalleOpcionRespuesta
+
+Candidato "1" <-- "0..*" Cuestionario : candidato
+Puesto "1" <-- "0..*" Cuestionario : puesto
+ModeloCuestionario "0..1" <-- "0..*" Cuestionario : modelo
+
+ModeloCuestionario "1" *-- "0..*" ModeloCompetencia : competencias
+ModeloCuestionario "1" *-- "0..*" ModeloPregunta : preguntas
+ModeloPregunta "1" *-- "0..*" ModeloOpcion : opciones
+
+Cuestionario "1" <-- "0..*" RespuestaPreguntaCuestionario : cuestionario
+ModeloPregunta "1" <-- "0..*" RespuestaPreguntaCuestionario : pregunta congelada
+ModeloOpcion "1" <-- "0..*" RespuestaPreguntaCuestionario : opcion seleccionada congelada
+
+Consultor "1" <-- "0..*" RegistroAuditoria : usuario
+
+note right of RegistroAuditoria
+  idEntidad es un identificador polimórfico:
+  apunta a Puesto, Competencia, Factor o Pregunta
+  según tipoEntidad. No es una FK a una única tabla.
+end note
+
+note right of Nacionalidad
+  Sus constantes usan códigos ISO 3166-1 alpha-2.
+end note
+
+note right of ModeloCuestionario
+  Conserva una copia histórica de las competencias,
+  preguntas, opciones y ponderaciones usadas
+  por la evaluación.
+end note
+
+@enduml

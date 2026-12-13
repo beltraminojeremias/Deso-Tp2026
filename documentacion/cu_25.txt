@@ -1,0 +1,271 @@
+@startuml
+title CU025 - Evaluar candidatos (flujo implementado)
+
+actor Consultor
+boundary "Frontend Next.js\nCU025" as Front
+control "Servicio de evaluaciones\nFrontend" as FrontService
+database "sessionStorage\nestado del flujo" as Session
+
+control EvaluarCandidatoController as Controller
+control EvaluarCandidatoService as Service
+control CandidatoService as CandidatoService
+control CuestionarioServices as CuestionarioService
+control PuestoService as PuestoService
+control ModeloCuestionarioService as ModeloService
+control ModeloCuestionarioBuilderFactory as BuilderFactory
+control "ModeloCuestionarioEstandarBuilder" as Builder
+
+entity CandidatoRepository as CandidatoRepo
+entity CuestionarioRepository as CuestionarioRepo
+entity PuestoRepository as PuestoRepo
+entity CaracteristicasPuestoRepository as CaracteristicasRepo
+entity FactorService as FactorService
+entity PreguntaService as PreguntaService
+entity DetalleOpcionRespuestaService as DetalleService
+entity PreguntaOpcionPonderacionService as PonderacionService
+entity ModeloCuestionarioRepository as ModeloRepo
+
+database BaseDeDatos as BD
+
+== 1. Buscar candidatos ==
+
+Consultor -> Front: Ingresa número de candidato,\nnombre y/o apellido
+Front -> Front: Valida que haya al menos un criterio
+
+alt No ingresó criterios
+    Front --> Consultor: Muestra validación local
+else Ingresó uno o más criterios
+    Front -> FrontService: searchCandidatesForEvaluation(criterios)
+    FrontService -> Controller: POST /evaluar-candidato/candidatos/buscar
+    Controller -> Service: buscarCandidatos(request)
+    Service -> CandidatoService: buscarCandidatos(número, nombre, apellido)
+    CandidatoService -> CandidatoRepo: findAll(criteria)
+    CandidatoRepo -> BD: Buscar candidatos\nnúmero exacto; nombre/apellido parciales
+    BD --> CandidatoRepo: Candidatos coincidentes
+    CandidatoRepo --> CandidatoService: Lista de candidatos
+    CandidatoService --> Service: Lista de candidatos
+    Service --> Controller: Lista con id, número,\nnombre y apellido
+    Controller --> FrontService: Respuesta
+    FrontService --> Front: Lista de resultados
+    Front -> Session: Guarda criterios y candidatos
+    Front --> Consultor: Muestra candidatos encontrados
+end
+
+== 2. Seleccionar candidatos ==
+
+Consultor -> Front: Marca candidatos y presiona Agregar
+Front -> Session: Actualiza la selección
+Consultor -> Front: Presiona Quitar para retirar candidatos
+Front -> Session: Actualiza la selección
+
+Consultor -> Front: Continúa con la selección
+
+alt No seleccionó candidatos
+    Front --> Consultor: Muestra validación local
+else Seleccionó uno o más candidatos
+    Front -> FrontService: validateSelectionAndListPositions(ids)
+    FrontService -> Controller: POST /evaluar-candidato/candidatos/seleccion
+    Controller -> Service: validarCandidatosYListarPuestos(request)
+
+    loop Por cada candidato seleccionado
+        Service -> CandidatoService: buscarPorId(id)
+        CandidatoService -> CandidatoRepo: findById(id)
+        CandidatoRepo -> BD: Consultar candidato
+        BD --> CandidatoRepo: Candidato
+        CandidatoRepo --> CandidatoService: Candidato
+        CandidatoService --> Service: Candidato validado
+    end
+
+    Service -> CuestionarioService: validarSinCuestionarioActivoOEnProceso(ids)
+    CuestionarioService -> CuestionarioRepo: Buscar cuestionario ACTIVO\no EN_PROCESO por candidato
+    CuestionarioRepo -> BD: Consultar estados abiertos
+    BD --> CuestionarioRepo: Cuestionarios encontrados o ninguno
+    CuestionarioRepo --> CuestionarioService: Resultado
+    CuestionarioService --> Service: Validación
+
+    alt Algún candidato ya tiene cuestionario abierto
+        Service --> Controller: Error de conflicto
+        Controller --> FrontService: Respuesta de error
+        FrontService --> Front: Error traducido para el usuario
+        Front --> Consultor: Muestra el error
+    else Todos pueden ser evaluados
+        Service -> PuestoService: listarTodos()
+        PuestoService -> PuestoRepo: findAll()
+        PuestoRepo -> BD: Consultar puestos
+        BD --> PuestoRepo: Puestos
+        PuestoRepo --> PuestoService: Puestos
+        PuestoService --> Service: Solo puestos activos
+        Service --> Controller: Lista de puestos activos
+        Controller --> FrontService: Respuesta
+        FrontService --> Front: Puestos disponibles
+        Front -> Session: Guarda selección y puestos
+        Front --> Consultor: Muestra los puestos
+    end
+end
+
+== 3. Elegir y verificar puesto ==
+
+Consultor -> Front: Selecciona un puesto y presiona Verificar
+
+alt No seleccionó un puesto
+    Front --> Consultor: Muestra validación local
+else Seleccionó un puesto
+    Front -> FrontService: verifyEvaluationPosition(idPuesto)
+    FrontService -> Controller: POST /evaluar-candidato/puesto/verificar
+    Controller -> Service: verificarPuesto(request)
+    Service -> PuestoService: buscarPorId(idPuesto)
+    PuestoService -> PuestoRepo: findById(idPuesto)
+    PuestoRepo -> BD: Consultar puesto
+    BD --> PuestoRepo: Puesto
+    PuestoRepo --> PuestoService: Puesto
+    PuestoService --> Service: Puesto
+
+    Service -> PuestoService: obtenerCaracteristicas(idPuesto)
+    PuestoService -> CaracteristicasRepo: Buscar competencias del puesto
+    CaracteristicasRepo -> BD: Consultar características
+    BD --> CaracteristicasRepo: Competencias y ponderaciones
+    CaracteristicasRepo --> PuestoService: Características
+    PuestoService --> Service: Características
+
+    loop Por cada competencia requerida
+        Service -> FactorService: listarPorCompetencia(idCompetencia)
+        FactorService -> BD: Consultar factores de la competencia
+        BD --> FactorService: Factores
+
+        loop Por cada factor activo
+            Service -> PreguntaService: contarActivasPorFactor(idFactor)
+            PreguntaService -> BD: Contar preguntas activas
+            BD --> PreguntaService: Cantidad
+            PreguntaService --> Service: Cantidad
+        end
+    end
+
+    alt Puesto inactivo, sin competencias o no evaluable
+        Service --> Controller: Error de validación
+        Controller --> FrontService: Respuesta de error
+        FrontService --> Front: Error traducido para el usuario
+        Front --> Consultor: Muestra el error
+    else Puesto evaluable
+        Service --> Controller: Competencias y ponderaciones
+        Controller --> FrontService: Respuesta
+        FrontService --> Front: Competencias requeridas
+        Front -> Session: Guarda puesto y competencias
+        Front --> Consultor: Muestra el resumen de competencias
+    end
+end
+
+== 4. Confirmar y crear cuestionarios ==
+
+Consultor -> Front: Revisa el resumen y confirma
+Front -> Consultor: Solicita confirmación
+Consultor -> Front: Confirma
+
+Front -> FrontService: confirmEvaluation(ids, idPuesto)
+FrontService -> Controller: POST /evaluar-candidato/confirmar
+Controller -> Service: confirmar(request)
+
+loop Por cada candidato seleccionado
+    Service -> CandidatoService: buscarPorId(id)
+    CandidatoService -> CandidatoRepo: findById(id)
+    CandidatoRepo -> BD: Consultar candidato
+    BD --> CandidatoRepo: Candidato
+    CandidatoRepo --> CandidatoService: Candidato
+    CandidatoService --> Service: Candidato
+end
+
+alt Falta tipo o número de documento
+    Service --> Controller: Error de validación con ID del candidato
+    Controller --> FrontService: Respuesta de error
+    FrontService --> Front: Error traducido para el usuario
+    Front --> Consultor: Muestra el error
+else Datos de candidatos válidos
+    Service -> PuestoService: buscarPorId(idPuesto)
+    PuestoService -> PuestoRepo: findById(idPuesto)
+    PuestoRepo -> BD: Consultar puesto
+    BD --> PuestoRepo: Puesto
+    PuestoRepo --> PuestoService: Puesto
+    PuestoService --> Service: Puesto
+
+    Service -> ModeloService: construirYValidar(puesto)
+    ModeloService -> BuilderFactory: crear(ESTANDAR)
+    BuilderFactory --> ModeloService: Builder estándar
+    ModeloService -> Builder: iniciar(puesto)
+    Builder -> CaracteristicasRepo: Buscar competencias del puesto
+    CaracteristicasRepo -> BD: Consultar competencias y ponderaciones
+    BD --> CaracteristicasRepo: Datos
+    CaracteristicasRepo --> Builder: Características
+
+    ModeloService -> Builder: copiarCompetenciasYPonderaciones()
+    ModeloService -> Builder: agregarPreguntasYOpciones()
+
+    loop Por cada competencia y factor activo
+        Builder -> FactorService: listarPorCompetencia(idCompetencia)
+        FactorService -> BD: Consultar factores
+        BD --> FactorService: Factores activos
+
+        Builder -> PreguntaService: listarActivasPorFactor(idFactor)
+        PreguntaService -> BD: Consultar preguntas activas
+        BD --> PreguntaService: Preguntas
+        note right of Builder
+          Selecciona dos preguntas por factor elegible.
+          Copia sus textos, detalles de opciones
+          y ponderaciones al modelo.
+        end note
+
+        Builder -> DetalleService: listarPorOpcionRespuesta(idOpcion)
+        DetalleService -> BD: Consultar opciones de respuesta
+        BD --> DetalleService: Detalles
+
+        loop Por cada opción
+            Builder -> PonderacionService: buscarPonderacion(idPregunta, idDetalle)
+            PonderacionService -> BD: Consultar ponderación
+            BD --> PonderacionService: Ponderación
+        end
+    end
+
+    ModeloService -> Builder: asignarOrdenYBloques()
+    ModeloService -> Builder: build()
+    Builder --> ModeloService: Modelo congelado
+    ModeloService --> Service: Modelo
+
+    Service -> ModeloRepo: save(modelo)
+    ModeloRepo -> BD: Guardar modelo congelado
+    BD --> ModeloRepo: Modelo guardado
+    ModeloRepo --> Service: Modelo persistido
+
+    Service -> CuestionarioService: crearCuestionarios(candidatos, puesto, modelo)
+    loop Por cada candidato
+        CuestionarioService -> CuestionarioService: Generar clave de ingreso
+        CuestionarioService -> CuestionarioService: Hashear clave para almacenarla
+    end
+    CuestionarioService -> CuestionarioRepo: saveAll(cuestionarios)
+    CuestionarioRepo -> BD: Guardar cuestionarios ACTIVO
+    BD --> CuestionarioRepo: Cuestionarios guardados
+    CuestionarioRepo --> CuestionarioService: Cuestionarios y claves generadas
+    CuestionarioService --> Service: Cuestionarios creados
+    Service --> Controller: Datos de candidatos y claves en claro
+    Controller --> FrontService: HTTP 201 Created
+    FrontService --> Front: Evaluaciones creadas
+    Front -> Session: Guarda los datos de la respuesta
+    Front --> Consultor: Muestra candidatos, documentos y claves
+end
+
+== 5. Descargar lista de claves ==
+
+opt El consultor elige descargar Excel
+    Consultor -> Front: Presiona Descargar Excel
+    Front -> Front: Genera archivo .xls localmente\ncon SpreadsheetML
+    Front --> Consultor: Descarga el archivo
+end
+
+Consultor -> Front: Finaliza o comienza otra evaluación
+Front -> Session: Limpia o reemplaza el estado del flujo
+
+note over Service, CuestionarioRepo
+  La selección valida previamente que no haya cuestionarios
+  ACTIVO o EN_PROCESO. Si otra solicitud concurrente crea uno
+  antes de confirmar, el índice único de la base puede rechazar
+  el lote y la transacción revierte los cambios.
+end note
+
+@enduml

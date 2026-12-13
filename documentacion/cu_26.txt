@@ -1,0 +1,215 @@
+@startuml
+title CU026 - Completar cuestionario (flujo implementado)
+
+actor Candidato
+boundary "Frontend Next.js\nRealizar cuestionario" as Front
+control "Servicio de cuestionarios\nFrontend" as FrontService
+database "sessionStorage\nsesión del candidato" as Session
+
+control CompletarCuestionarioController as Controller
+control CompletarCuestionarioService as Service
+entity CuestionarioRepository as CuestionarioRepo
+entity ModeloPreguntaRepository as ModeloPreguntaRepo
+entity ModeloOpcionRepository as ModeloOpcionRepo
+control RespuestaPreguntaCuestionarioService as RespuestaService
+entity RespuestaPreguntaCuestionarioRepository as RespuestaRepo
+control EstadoCuestionarioStateMachine as StateMachine
+control CalculoPuntajeHelper as Calculo
+database BaseDeDatos as BD
+
+note over Candidato, Session
+  El candidato ya inició sesión en el flujo de autenticación.
+  El frontend conserva su token y su ID de candidato.
+end note
+
+== Ingresar la clave y leer las instrucciones ==
+
+Candidato -> Front: Ingresa la clave de ingreso
+Front -> Front: Comprueba que no esté vacía
+Front --> Candidato: Muestra instrucciones del cuestionario
+
+alt El candidato cancela
+    Candidato -> Front: Presiona Cancelar
+    Front --> Candidato: Vuelve al ingreso de la clave
+else El candidato acepta
+    Candidato -> Front: Presiona Aceptar e iniciar
+    Front -> Session: Lee token e ID de candidato
+    Front -> FrontService: accessQuestionnaire(token, clave)
+    FrontService -> Controller: POST /cuestionario/acceder\nAuthorization: Bearer token
+    Controller -> Controller: Obtiene el ID del candidato\ndesde Authentication
+    Controller -> Service: accederCuestionario(idCandidato, clave)
+
+    Service -> CuestionarioRepo: Buscar cuestionario ACTIVO\no EN_PROCESO del candidato
+    CuestionarioRepo -> BD: Consultar cuestionario abierto
+    BD --> CuestionarioRepo: Cuestionario o ninguno
+    CuestionarioRepo --> Service: Resultado de búsqueda
+
+    alt No hay cuestionario abierto o la clave no coincide
+        Service --> Controller: Error de acceso
+        Controller --> FrontService: Respuesta de error
+        FrontService --> Front: Error presentado al candidato
+        Front --> Candidato: Informa que no se pudo ingresar
+    else Cuestionario y clave válidos
+        Service -> Service: Verifica que exista el modelo congelado
+        Service -> Service: Valida plazos y máximo de accesos
+
+        alt El cuestionario venció o superó el máximo de accesos
+            Service -> StateMachine: Transicionar al estado correspondiente
+            StateMachine --> Service: Nuevo estado
+            Service -> CuestionarioRepo: Guardar cambio de estado
+            CuestionarioRepo -> BD: Actualizar cuestionario
+            BD --> CuestionarioRepo: Actualizado
+            Service --> Controller: Error de vencimiento o límite
+            Controller --> FrontService: Respuesta de error
+            FrontService --> Front: Error presentado al candidato
+        else Puede ingresar
+            opt Estado actual ACTIVO
+                Service -> StateMachine: Transicionar ACTIVO a EN_PROCESO
+                StateMachine --> Service: EN_PROCESO
+                Service -> Service: Registra inicio y plazo para completar
+            end
+
+            Service -> Service: Registra el acceso
+            Service -> CuestionarioRepo: Guardar cuestionario
+            CuestionarioRepo -> BD: Actualizar acceso y estado
+            BD --> CuestionarioRepo: Actualizado
+
+            Service -> ModeloPreguntaRepo: Obtener preguntas del modelo\nordenadas por bloque y orden
+            ModeloPreguntaRepo -> BD: Consultar preguntas congeladas
+            BD --> ModeloPreguntaRepo: Preguntas
+            ModeloPreguntaRepo --> Service: Preguntas
+
+            Service -> RespuestaService: Obtener respuestas guardadas
+            RespuestaService -> RespuestaRepo: Buscar por cuestionario
+            RespuestaRepo -> BD: Consultar respuestas existentes
+            BD --> RespuestaRepo: Respuestas
+            RespuestaRepo --> RespuestaService: Respuestas
+            RespuestaService --> Service: Respuestas
+
+            Service -> Service: Determina el primer bloque pendiente
+            Service --> Controller: CuestionarioDTO con preguntas,\nopciones y respuestas previas
+            Controller --> FrontService: Respuesta
+            FrontService --> Front: Bloque pendiente
+            Front --> Candidato: Muestra preguntas y opciones
+        end
+    end
+end
+
+== Guardar respuestas parcialmente ==
+
+opt El candidato guarda respuestas sin finalizar el bloque
+    Candidato -> Front: Selecciona opciones y presiona Guardar respuestas
+    Front -> Front: Arma la lista de respuestas seleccionadas
+    Front -> Session: Lee token e ID del cuestionario
+    Front -> FrontService: savePartialAnswers(token, id, respuestas)
+    FrontService -> Controller: PATCH /cuestionario/{id}/respuestas
+    Controller -> Controller: Obtiene el ID del candidato\ndesde Authentication
+    Controller -> Service: guardarRespuestasParciales(idCandidato, idCuestionario, request)
+
+    Service -> CuestionarioRepo: Buscar cuestionario
+    CuestionarioRepo -> BD: Consultar por ID
+    BD --> CuestionarioRepo: Cuestionario
+    CuestionarioRepo --> Service: Cuestionario
+
+    Service -> Service: Valida pertenencia, estado EN_PROCESO\ny plazo
+    Service -> ModeloPreguntaRepo: Obtener bloque pendiente
+    ModeloPreguntaRepo -> BD: Consultar preguntas del modelo
+    BD --> ModeloPreguntaRepo: Bloque pendiente
+    ModeloPreguntaRepo --> Service: Preguntas del bloque
+
+    Service -> ModeloOpcionRepo: Validar que cada opción\npertenezca a su pregunta
+    ModeloOpcionRepo -> BD: Consultar opciones del modelo
+    BD --> ModeloOpcionRepo: Opciones válidas o error
+    ModeloOpcionRepo --> Service: Resultado de validación
+
+    Service -> RespuestaService: Guardar o actualizar respuestas
+    RespuestaService -> RespuestaRepo: Persistir respuestas
+    RespuestaRepo -> BD: Insertar o actualizar
+    BD --> RespuestaRepo: Respuestas guardadas
+    RespuestaRepo --> RespuestaService: Resultado
+
+    Service --> Controller: DTO del bloque con respuestas guardadas
+    Controller --> FrontService: Respuesta
+    FrontService --> Front: Bloque actualizado
+    Front --> Candidato: Mantiene el bloque y confirma el guardado
+end
+
+== Finalizar bloque ==
+
+Candidato -> Front: Presiona Finalizar bloque
+Front -> Front: Envía las respuestas seleccionadas
+Front -> Session: Lee token e ID del cuestionario
+Front -> FrontService: finishQuestionnaireBlock(token, id, respuestas)
+FrontService -> Controller: POST /cuestionario/{id}/finalizar-bloque
+Controller -> Controller: Obtiene el ID del candidato\ndesde Authentication
+Controller -> Service: finalizarBloque(idCandidato, idCuestionario, request)
+
+Service -> CuestionarioRepo: Buscar cuestionario
+CuestionarioRepo -> BD: Consultar por ID
+BD --> CuestionarioRepo: Cuestionario
+CuestionarioRepo --> Service: Cuestionario
+
+Service -> Service: Valida pertenencia, estado EN_PROCESO\ny plazo
+Service -> ModeloPreguntaRepo: Obtener bloque pendiente
+ModeloPreguntaRepo -> BD: Consultar preguntas del modelo
+BD --> ModeloPreguntaRepo: Preguntas del bloque
+ModeloPreguntaRepo --> Service: Bloque pendiente
+
+Service -> ModeloOpcionRepo: Validar pregunta y opción de cada respuesta
+ModeloOpcionRepo -> BD: Consultar opciones asociadas
+BD --> ModeloOpcionRepo: Resultado
+ModeloOpcionRepo --> Service: Validación
+
+Service -> RespuestaService: Recuperar respuestas anteriores del bloque
+RespuestaService -> RespuestaRepo: Buscar respuestas del cuestionario
+RespuestaRepo -> BD: Consultar respuestas
+BD --> RespuestaRepo: Respuestas guardadas
+RespuestaRepo --> RespuestaService: Respuestas
+RespuestaService --> Service: Respuestas existentes
+
+alt Faltan respuestas del bloque
+    Service --> Controller: Error con las preguntas pendientes
+    Controller --> FrontService: Respuesta de error
+    FrontService --> Front: Error presentado al candidato
+    Front --> Candidato: Solicita completar el bloque
+else Bloque completo
+    Service -> RespuestaService: Guardar o actualizar respuestas nuevas
+    RespuestaService -> RespuestaRepo: Persistir respuestas
+    RespuestaRepo -> BD: Insertar o actualizar
+    BD --> RespuestaRepo: Guardadas
+    RespuestaRepo --> RespuestaService: Resultado
+
+    alt Quedan bloques pendientes
+        Service -> ModeloPreguntaRepo: Obtener preguntas del modelo
+        ModeloPreguntaRepo -> BD: Consultar siguiente bloque pendiente
+        BD --> ModeloPreguntaRepo: Preguntas
+        ModeloPreguntaRepo --> Service: Siguiente bloque
+        Service --> Controller: DTO del siguiente bloque
+        Controller --> FrontService: Respuesta
+        FrontService --> Front: Siguiente bloque
+        Front --> Candidato: Muestra las preguntas siguientes
+    else Era el último bloque
+        Service -> RespuestaService: Obtener todas las respuestas
+        RespuestaService -> RespuestaRepo: Buscar por cuestionario
+        RespuestaRepo -> BD: Consultar respuestas completas
+        BD --> RespuestaRepo: Respuestas
+        RespuestaRepo --> RespuestaService: Respuestas
+        RespuestaService --> Service: Respuestas
+
+        Service -> Calculo: calcularResultado(respuestas, competencias del modelo)
+        Calculo --> Service: Puntaje final,\npuntajes por competencia y cumplimiento mínimo
+
+        Service -> StateMachine: Transicionar EN_PROCESO a COMPLETO
+        StateMachine --> Service: COMPLETO
+        Service -> CuestionarioRepo: Guardar estado y fecha de realización
+        CuestionarioRepo -> BD: Actualizar cuestionario
+        BD --> CuestionarioRepo: Actualizado
+
+        Service --> Controller: DTO con resultado final
+        Controller --> FrontService: Respuesta
+        FrontService --> Front: Cuestionario COMPLETO y puntajes
+        Front --> Candidato: Muestra el resultado y agradecimiento
+    end
+end
+
+@enduml

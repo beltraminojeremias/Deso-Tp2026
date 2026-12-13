@@ -1,0 +1,162 @@
+@startuml
+title CU021 - Dar de alta pregunta
+
+actor Consultor
+boundary "Formulario de pregunta" as Formulario
+
+control CompetenciaController
+control CompetenciaService
+entity CompetenciaRepository
+
+control FactorController
+control FactorService
+entity FactorRepository
+
+control OpcionRespuestaController
+control GestionOpcionRespuestaService
+control OpcionRespuestaService
+entity OpcionRespuestaRepository
+control DetalleOpcionRespuestaService
+entity DetalleOpcionRespuestaRepository
+
+control PreguntaController
+control GestionPreguntaService
+control PreguntaService
+entity PreguntaRepository
+control PreguntaOpcionPonderacionService
+entity PreguntaOpcionPonderacionRepository
+
+database BD
+
+Consultor -> Formulario: Abrir /administracion/preguntas/nueva
+
+par Cargar competencias
+    Formulario -> CompetenciaController: GET /Competencia
+    CompetenciaController -> CompetenciaService: listarTodas()
+    CompetenciaService -> CompetenciaRepository: findAll()
+    CompetenciaRepository -> BD: Consultar competencias
+    BD --> CompetenciaRepository: List<Competencia>
+    CompetenciaRepository --> CompetenciaService: List<Competencia>
+    CompetenciaService --> CompetenciaController: List<Competencia>
+    CompetenciaController --> Formulario: 200 List<Competencia>
+else Cargar factores
+    Formulario -> FactorController: GET /factor
+    FactorController -> FactorService: listarTodos()
+    FactorService -> FactorRepository: findAll()
+    FactorRepository -> BD: Consultar factores
+    BD --> FactorRepository: List<Factor>
+    FactorRepository --> FactorService: List<Factor>
+    FactorService --> FactorController: List<Factor>
+    FactorController --> Formulario: 200 List<FactorResponse>
+else Cargar opciones de respuesta y detalles
+    Formulario -> OpcionRespuestaController: GET /opcion-respuesta
+    OpcionRespuestaController -> GestionOpcionRespuestaService: listarActivasComoResponse()
+    GestionOpcionRespuestaService -> OpcionRespuestaService: listarTodas()
+    OpcionRespuestaService -> OpcionRespuestaRepository: findAll()
+    OpcionRespuestaRepository -> BD: Consultar opciones
+    BD --> OpcionRespuestaRepository: List<OpcionRespuesta>
+    OpcionRespuestaRepository --> OpcionRespuestaService: List<OpcionRespuesta>
+
+    loop Por cada opción activa
+        GestionOpcionRespuestaService -> DetalleOpcionRespuestaService: listarPorOpcionRespuesta(id)
+        DetalleOpcionRespuestaService -> DetalleOpcionRespuestaRepository: findByOpcionRespuesta_Id(id)
+        DetalleOpcionRespuestaRepository -> BD: Consultar detalles de la opción
+        BD --> DetalleOpcionRespuestaRepository: List<DetalleOpcionRespuesta>
+        DetalleOpcionRespuestaRepository --> DetalleOpcionRespuestaService: List<DetalleOpcionRespuesta>
+        DetalleOpcionRespuestaService --> GestionOpcionRespuestaService: Detalles ordenados
+    end
+
+    GestionOpcionRespuestaService --> OpcionRespuestaController: List<OpcionRespuestaResponse>
+    OpcionRespuestaController --> Formulario: 200 opciones activas con detalles
+end
+
+note over Formulario
+  El frontend filtra los factores por la competencia seleccionada.
+  También muestra los detalles de la opción para que se les asigne
+  una ponderación.
+end note
+
+alt Presiona "Generar con IA"
+    Consultor -> Formulario: Presionar "Generar con IA"
+    Formulario -> Formulario: Navegar a /administracion/generar-preguntas
+
+    note over Formulario
+      La generación y confirmación pertenecen al CU033.
+      Esta navegación no llama aquí a PreguntaController.
+    end note
+
+else Completa la pregunta manualmente
+    Consultor -> Formulario: Seleccionar competencia y factor
+    Consultor -> Formulario: Ingresar nombre, texto y descripción
+    Consultor -> Formulario: Elegir opción y ponderar sus detalles
+    Consultor -> Formulario: Presionar "Aceptar"
+
+    alt Falla una validación del frontend
+        Formulario --> Consultor: Mostrar ValidationSummary\nNo enviar petición
+    else El formulario es válido
+        Formulario -> PreguntaController: POST /Pregunta/crear\nPreguntaCrearRequest
+        PreguntaController -> GestionPreguntaService: crearPregunta(request)
+
+        GestionPreguntaService -> CompetenciaService: buscarPorId(competenciaId)
+        CompetenciaService -> CompetenciaRepository: findById(competenciaId)
+        CompetenciaRepository -> BD: Buscar competencia
+        BD --> CompetenciaRepository: Competencia
+        CompetenciaRepository --> CompetenciaService: Competencia
+        CompetenciaService --> GestionPreguntaService: Competencia
+
+        GestionPreguntaService -> FactorService: buscarPorId(idFactor)
+        FactorService -> FactorRepository: findById(idFactor)
+        FactorRepository -> BD: Buscar factor
+        BD --> FactorRepository: Factor
+        FactorRepository --> FactorService: Factor
+        FactorService --> GestionPreguntaService: Factor
+
+        GestionPreguntaService -> GestionPreguntaService: Verificar que el factor\npertenezca a la competencia
+
+        GestionPreguntaService -> OpcionRespuestaService: buscarPorId(idOpcionRespuesta)
+        OpcionRespuestaService -> OpcionRespuestaRepository: findById(idOpcionRespuesta)
+        OpcionRespuestaRepository -> BD: Buscar opción de respuesta
+        BD --> OpcionRespuestaRepository: OpcionRespuesta
+        OpcionRespuestaRepository --> OpcionRespuestaService: OpcionRespuesta activa
+        OpcionRespuestaService --> GestionPreguntaService: OpcionRespuesta
+
+        GestionPreguntaService -> GestionPreguntaService: Normalizar textos a mayúsculas\nValidar campos y límites
+
+        GestionPreguntaService -> DetalleOpcionRespuestaService: validarDetallesDeOpcion(idOpcion, idsDetalles)
+        DetalleOpcionRespuestaService -> DetalleOpcionRespuestaRepository: findByOpcionRespuesta_Id(idOpcion)
+        DetalleOpcionRespuestaRepository -> BD: Consultar detalles válidos
+        BD --> DetalleOpcionRespuestaRepository: List<DetalleOpcionRespuesta>
+        DetalleOpcionRespuestaRepository --> DetalleOpcionRespuestaService: Detalles existentes
+        DetalleOpcionRespuestaService -> DetalleOpcionRespuestaService: Verificar que los IDs recibidos\ncoincidan con todos los detalles,\nsin repetidos
+        DetalleOpcionRespuestaService --> GestionPreguntaService: Detalles validados
+
+        GestionPreguntaService -> GestionPreguntaService: Crear Pregunta activa\ncon factor, opción y textos
+
+        GestionPreguntaService -> PreguntaService: guardar(pregunta)
+        PreguntaService -> PreguntaRepository: save(pregunta)
+        PreguntaRepository -> BD: Guardar pregunta
+        BD --> PreguntaRepository: Pregunta guardada
+        PreguntaRepository --> PreguntaService: Pregunta guardada
+        PreguntaService --> GestionPreguntaService: Pregunta guardada
+
+        GestionPreguntaService -> PreguntaOpcionPonderacionService: guardarParaPregunta(pregunta, detalles, ponderaciones)
+        PreguntaOpcionPonderacionService -> PreguntaOpcionPonderacionService: Validar ponderaciones:\nuna por detalle, cero o más,\nsuma total igual a 10
+        PreguntaOpcionPonderacionService -> PreguntaOpcionPonderacionRepository: saveAll(asignaciones)
+        PreguntaOpcionPonderacionRepository -> BD: Guardar ponderaciones
+        BD --> PreguntaOpcionPonderacionRepository: Asignaciones guardadas
+        PreguntaOpcionPonderacionRepository --> PreguntaOpcionPonderacionService: Guardadas
+        PreguntaOpcionPonderacionService --> GestionPreguntaService: Listo
+
+        GestionPreguntaService --> PreguntaController: Pregunta creada
+        PreguntaController --> Formulario: 201 Created\nPregunta
+        Formulario --> Consultor: Mostrar confirmación\n"¿Deseás cargar otra pregunta?"
+
+        note over GestionPreguntaService, PreguntaOpcionPonderacionRepository
+          La creación es transaccional.
+          Si falla el guardado de las ponderaciones,
+          también se revierte la creación de la pregunta.
+        end note
+    end
+end
+
+@enduml

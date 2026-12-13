@@ -1,0 +1,166 @@
+@startuml
+title CU028 - Emitir orden de mérito (flujo implementado)
+
+actor Consultor
+boundary "Frontend Next.js\nBuscar puestos" as FrontPuestos
+boundary "Frontend Next.js\nElegir evaluaciones" as FrontSeleccion
+boundary "Frontend Next.js\nOrden de mérito" as FrontOrden
+control "Servicio de reportes\nFrontend" as FrontService
+
+control ReporteController as Controller
+control ReporteServices as Service
+control PuestoService as PuestoService
+entity PuestoRepository as PuestoRepo
+control CuestionarioServices as CuestionarioService
+entity CuestionarioRepository as CuestionarioRepo
+control RespuestaPreguntaCuestionarioService as RespuestaService
+control CalculoPuntajeHelper as Calculo
+database BaseDeDatos as BD
+
+== Buscar puestos ==
+
+Consultor -> FrontPuestos: Ingresa código, puesto y/o empresa
+FrontPuestos -> FrontPuestos: Convierte los filtros a mayúsculas
+Consultor -> FrontPuestos: Presiona Buscar
+FrontPuestos -> FrontService: searchPositionSummaries(filtros)
+FrontService -> Controller: POST /Reporte/puestos/buscar
+Controller -> Service: obtenerResumenesPorPuesto(request)
+
+Service -> PuestoService: buscarPuestos(request)
+PuestoService -> PuestoRepo: Buscar por código, nombre y empresa
+PuestoRepo -> BD: Consultar puestos coincidentes
+BD --> PuestoRepo: Puestos
+PuestoRepo --> PuestoService: Lista de puestos
+PuestoService --> Service: Puestos
+
+alt No hay puestos coincidentes
+    Service --> Controller: Lista vacía
+    Controller --> FrontService: HTTP 200, []
+    FrontService --> FrontPuestos: Lista vacía
+    FrontPuestos --> Consultor: Muestra que no hay resultados
+else Hay puestos coincidentes
+    Service -> CuestionarioService: buscar candidatos asociados a los puestos
+    CuestionarioService -> CuestionarioRepo: buscarCandidatosPorPuestoCuestionario(ids)
+    CuestionarioRepo -> BD: Consultar candidatos con cuestionarios
+    BD --> CuestionarioRepo: Candidatos por puesto
+    CuestionarioRepo --> CuestionarioService: Proyecciones de candidatos
+    CuestionarioService --> Service: Candidatos agrupados por puesto
+
+    Service -> CuestionarioService: contarCuestionariosCompletosPorPuestos(ids)
+    CuestionarioService -> CuestionarioRepo: contarEvaluacionesCompletasPorPuestos(ids, COMPLETO)
+    CuestionarioRepo -> BD: Contar evaluaciones COMPLETO por puesto
+    BD --> CuestionarioRepo: Cantidades por puesto
+    CuestionarioRepo --> CuestionarioService: Proyecciones con cantidades
+    CuestionarioService --> Service: Cantidades agrupadas por puesto
+
+    Service --> Controller: Puestos con candidatos y cantidad de completos
+    Controller --> FrontService: HTTP 200, lista de puestos
+    FrontService --> FrontPuestos: Resultados
+    FrontPuestos --> Consultor: Muestra grilla y opción Abrir
+end
+
+alt El consultor cancela la búsqueda
+    Consultor -> FrontPuestos: Presiona Cancelar
+    FrontPuestos --> Consultor: Vuelve al inicio del consultor
+else Abre el orden de mérito de un puesto
+    Consultor -> FrontPuestos: Presiona Abrir
+    FrontPuestos -> FrontSeleccion: Navega a selección de evaluaciones
+
+    FrontSeleccion -> FrontService: getMeritOrderEvaluations(idPuesto)
+    FrontService -> Controller: GET /Reporte/puestos/{idPuesto}/evaluaciones
+    Controller -> Service: listarEvaluacionesOrdenMerito(idPuesto)
+    Service -> PuestoService: buscarPorId(idPuesto)
+    PuestoService -> PuestoRepo: findById(idPuesto)
+    PuestoRepo -> BD: Verificar que exista el puesto
+    BD --> PuestoRepo: Puesto
+    PuestoRepo --> PuestoService: Puesto
+    PuestoService --> Service: Puesto válido
+
+    Service -> CuestionarioService: buscarTodosPorPuesto(idPuesto)
+    CuestionarioService -> CuestionarioRepo: findByPuesto_Id(idPuesto)
+    CuestionarioRepo -> BD: Consultar cuestionarios del puesto
+    BD --> CuestionarioRepo: Cuestionarios
+    CuestionarioRepo --> CuestionarioService: Cuestionarios
+    CuestionarioService --> Service: Cuestionarios
+
+    Service -> Service: Ordena por fecha de creación descendente
+    Service --> Controller: id, candidato, documento,\nestado y fecha de creación
+    Controller --> FrontService: HTTP 200, evaluaciones
+    FrontService --> FrontSeleccion: Lista de evaluaciones
+    FrontSeleccion --> Consultor: Muestra evaluaciones y opción TODAS
+
+    alt No hay evaluaciones asociadas
+        FrontSeleccion --> Consultor: Muestra aviso y permite volver a puestos
+    else Hay evaluaciones
+        alt El consultor elige TODAS
+            Consultor -> FrontSeleccion: Marca TODAS y genera el informe
+            FrontSeleccion -> FrontOrden: Navega con todas=true
+        else Elige evaluaciones específicas
+            Consultor -> FrontSeleccion: Marca una o más evaluaciones
+            FrontSeleccion -> FrontSeleccion: Valida que haya una selección
+            FrontSeleccion -> FrontOrden: Navega con idsCuestionario seleccionados
+        end
+
+        FrontOrden -> FrontService: getMeritOrder(idPuesto, selección)
+        FrontService -> Controller: GET /Reporte/puestos/{idPuesto}/orden-merito\n?todas=true o idsCuestionario=...
+        Controller -> Service: emitirOrdenMerito(idPuesto, todas, ids)
+
+        Service -> PuestoService: buscarPorId(idPuesto)
+        PuestoService -> PuestoRepo: findById(idPuesto)
+        PuestoRepo -> BD: Verificar puesto
+        BD --> PuestoRepo: Puesto
+        PuestoRepo --> PuestoService: Puesto
+        PuestoService --> Service: Puesto válido
+
+        Service -> CuestionarioService: buscarTodosPorPuesto(idPuesto)
+        CuestionarioService -> CuestionarioRepo: findByPuesto_Id(idPuesto)
+        CuestionarioRepo -> BD: Consultar cuestionarios del puesto
+        BD --> CuestionarioRepo: Cuestionarios
+        CuestionarioRepo --> CuestionarioService: Cuestionarios
+        CuestionarioService --> Service: Evaluaciones del puesto
+
+        alt Selección inválida o cuestionario ajeno al puesto
+            Service --> Controller: Error de validación
+            Controller --> FrontService: Respuesta de error
+            FrontService --> FrontOrden: Error
+            FrontOrden --> Consultor: Muestra mensaje
+        else Selección válida
+            loop Por cada cuestionario seleccionado
+                alt Estado COMPLETO
+                    Service -> RespuestaService: obtenerPorCuestionario(id)
+                    RespuestaService -> BD: Consultar respuestas
+                    BD --> RespuestaService: Respuestas
+                    RespuestaService --> Service: Respuestas
+
+                    Service -> Calculo: calcularResultado(respuestas, competencias del modelo)
+                    Calculo --> Service: Puntaje final y cumplimiento del mínimo
+
+                    alt Cumple ponderación mínima
+                        Service -> Service: Agrupa como COMPLETO_SI_CUMPLE_PONDERACION_MINIMA
+                    else No cumple ponderación mínima
+                        Service -> Service: Agrupa como COMPLETO_NO_CUMPLE_PONDERACION_MINIMA
+                    end
+                else Estado distinto de COMPLETO
+                    Service -> Service: Agrupa según estado actual
+                end
+
+                Service -> Service: Arma datos del candidato,\ndocumento, fechas y accesos
+            end
+
+            Service -> Service: Ordena cada grupo por puntaje descendente;\napellido y nombre como desempate
+            Service -> Service: Asigna número de orden solo al grupo\nCOMPLETO_SI_CUMPLE_PONDERACION_MINIMA
+            Service --> Controller: Lista de grupos con candidatos y puntajes
+            Controller --> FrontService: HTTP 200, grupos
+            FrontService --> FrontOrden: Resultados del orden de mérito
+            FrontOrden --> Consultor: Muestra grupos y datos adicionales
+
+            opt El consultor presiona Imprimir
+                Consultor -> FrontOrden: Presiona Imprimir
+                FrontOrden -> FrontOrden: Ejecuta window.print()
+                FrontOrden --> Consultor: Abre el diálogo de impresión del navegador
+            end
+        end
+    end
+end
+
+@enduml

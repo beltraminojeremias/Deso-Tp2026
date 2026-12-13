@@ -1,0 +1,1042 @@
+@startuml
+
+skinparam classAttributeIconSize 0
+
+class Consultor {
+  - id : Long
+  - nombre : String
+}
+
+class Candidato {
+  - id : Long
+  - numeroCandidato : String
+  - nombre : String
+  - apellido : String
+  - tipoDocumento : TipoDocumento
+  - numeroDocumento : String
+  - contrasenia : String
+  - fechaNacimiento : LocalDate
+  - genero : Genero
+  - nacionalidad : Nacionalidad
+  - email : String
+  - escolaridad : String
+  - estaActivo : Boolean
+  - createdAt : LocalDateTime
+  - updatedAt : LocalDateTime
+}
+
+class Empresa {
+  - id : Long
+  - nombre : String
+}
+
+class Puesto {
+  - id : Long
+  - codigo : String
+  - nombre : String
+  - descripcion : String
+  - estaActiva : Boolean
+}
+
+class CaracteristicasPuesto {
+  - id : Long
+  - ponderacion : Integer
+}
+
+class Competencia {
+  - id : Long
+  - codigo : String
+  - nombre : String
+  - Descripcion : String
+  - estaActivo : Boolean
+}
+
+class Factor {
+  - id : Long
+  - codigo : String
+  - nombre : String
+  - descripcion : String
+  - nroOrden : Integer
+  - estaActvivo : boolean
+}
+
+class Pregunta {
+  - id : Long
+  - name : String
+  - textoPregunta : String
+  - descripcion : String
+  - estaActivo : Boolean
+}
+
+class OpcionRespuesta {
+  - id : Long
+  - nombre : String
+  - descripcion : String
+  - estaActivo : Boolean
+}
+
+class DetalleOpcionRespuesta {
+  - id : Long
+  - descrpicion : String
+  - ordenVisualizacion : Integer
+}
+
+class PreguntaOpcionPonderacion {
+  - id : Long
+  - ponderacion : Integer
+}
+
+class Cuestionario {
+  - id : Long
+  - estadoCuestionario : EstadoCuestionario
+  - claveIngreso : String
+  - fechaCreacion : LocalDateTime
+  - fechaInicio : LocalDateTime
+  - fechaRealizacion : LocalDateTime
+  - fechaLimiteActivo : LocalDateTime
+  - fechaLimiteFinalizacion : LocalDateTime
+  - ultimoIngreso : LocalDateTime
+  - cantidadAccesos : Integer
+  - fechaCambioEstado : LocalDateTime
+}
+
+class ModeloCuestionario {
+  - id : Long
+  - idPuestoOriginal : Long
+  - nombrePuesto : String
+  - fechaCreacion : LocalDateTime
+}
+
+class ModeloCompetencia {
+  - id : Long
+  - idCompetenciaOriginal : Long
+  - codigoCompetencia : String
+  - nombreCompetencia : String
+  - ponderacionMinima : Integer
+}
+
+class ModeloPregunta {
+  - id : Long
+  - idPreguntaOriginal : Long
+  - idFactorOriginal : Long
+  - idCompetenciaOriginal : Long
+  - nombreFactor : String
+  - nombreCompetencia : String
+  - nombrePregunta : String
+  - texto : String
+  - descripcion : String
+  - bloque : Integer
+  - orden : Integer
+}
+
+class ModeloOpcion {
+  - id : Long
+  - idDetalleOriginal : Long
+  - descripcion : String
+  - ordenVisualizacion : Integer
+  - ponderacion : Integer
+}
+
+class RespuestaPreguntaCuestionario {
+  - id : Long
+  - fechaRespuesta : LocalDate
+}
+
+class RegistroAuditoria {
+  - id : Long
+  - tipoOperacion : TipoOperacionAuditoria
+  - tipoEntidad : TipoEntidadAuditoria
+  - idEntidad : Long
+  - nombreEntidad : String
+  - fechaHora : LocalDateTime
+}
+
+enum EstadoCuestionario {
+  ACTIVO
+  EN_PROCESO
+  COMPLETO
+  INCOMPLETO
+  SIN_CONTESTAR
+}
+
+enum Genero {
+  H
+  M
+}
+
+enum TipoDocumento {
+  DNI
+  LE
+  LC
+  PP
+}
+
+enum Nacionalidad {
+}
+
+enum TipoOperacionAuditoria {
+  BAJA_LOGICA
+}
+
+enum TipoEntidadAuditoria {
+  PUESTO
+  COMPETENCIA
+  FACTOR
+  PREGUNTA
+}
+
+Empresa "1" <-- "0..*" Puesto : empresa
+
+Puesto "1" <-- "0..*" CaracteristicasPuesto : puesto
+Competencia "1" <-- "0..*" CaracteristicasPuesto : competencia
+
+Competencia "1" <-- "0..*" Factor : competencia
+Factor "1" <-- "0..*" Pregunta : factor
+
+OpcionRespuesta "1" <-- "0..*" Pregunta : opcionRespuesta
+OpcionRespuesta "1" <-- "0..*" DetalleOpcionRespuesta : opcionRespuesta
+Pregunta "1" <-- "0..*" PreguntaOpcionPonderacion : pregunta
+DetalleOpcionRespuesta "1" <-- "0..*" PreguntaOpcionPonderacion : detalleOpcionRespuesta
+
+Candidato "1" <-- "0..*" Cuestionario : candidato
+Puesto "1" <-- "0..*" Cuestionario : puesto
+ModeloCuestionario "0..1" <-- "0..*" Cuestionario : modelo
+
+ModeloCuestionario "1" *-- "0..*" ModeloCompetencia : competencias
+ModeloCuestionario "1" *-- "0..*" ModeloPregunta : preguntas
+ModeloPregunta "1" *-- "0..*" ModeloOpcion : opciones
+
+Cuestionario "1" <-- "0..*" RespuestaPreguntaCuestionario : cuestionario
+ModeloPregunta "1" <-- "0..*" RespuestaPreguntaCuestionario : pregunta congelada
+ModeloOpcion "1" <-- "0..*" RespuestaPreguntaCuestionario : opcion seleccionada congelada
+
+Consultor "1" <-- "0..*" RegistroAuditoria : usuario
+
+note right of RegistroAuditoria
+  idEntidad es un identificador polimórfico:
+  apunta a Puesto, Competencia, Factor o Pregunta
+  según tipoEntidad. No es una FK a una única tabla.
+end note
+
+note right of Nacionalidad
+  Sus constantes usan códigos ISO 3166-1 alpha-2.
+end note
+
+note right of ModeloCuestionario
+  Conserva una copia histórica de las competencias,
+  preguntas, opciones y ponderaciones usadas
+  por la evaluación.
+end note
+
+package "Servicios" {
+  class AutenticarService <<Service>> {
+    + autenticarCandidato(request : AutenticarCandidatoRequest) : AutenticarResponse
+  }
+  class ConsultorService <<Service>> {
+    + obtenerOCrear(nombre : String) : ConsultorSesionResponse
+    + buscarParaSesion(idConsultor : Long) : ConsultorSesionResponse
+  }
+  class JwtService <<Service>> {
+    + generarToken(idCandidato : Long) : String
+    + validarToken(token : String) : Claims
+  }
+  class CandidatoService <<Service>> {
+    + crearCandidato(request : CandidatoCrearRequest) : CandidatoCrearResponse
+    + buscarCandidatos(request : BuscarCandidatosRequest) : List<Candidato>
+    + modificarCandidato(id : Long, request : CandidatoModificarRequest) : Candidato
+    + buscarPorId(id : Long) : Candidato
+    + darBajaCandidato(id : Long) : void
+  }
+  class EvaluarCandidatoService <<Service>> {
+    + buscarCandidatos(request : BuscarCandidatoEvaluarCandidatoRequest) : List<BuscarCandidatoEvaluarCandidatoResponse>
+    + validarCandidatosYListarPuestos(request : CandidatosSeleccionadosRequest) : List<BuscarPuestoEvaluarCandidatoResponse>
+    + verificarPuesto(request : BuscarPuestoEvaluarCandidatoRequest) : List<CompetenciaRequeridaDTO>
+    + confirmar(request : EvaluarCandidatoRequest) : List<EvaluarCandidatoResponse>
+  }
+  class EmpresaService <<Service>> {
+    + crearEmpresa(request : EmpresaCrearRequest) : Empresa
+    + buscarPorId(id : Long) : Empresa
+    + listarTodas() : List<Empresa>
+    + modificarEmpresa(id : Long, request : EmpresaModificarRequest) : Empresa
+    + buscarEmpresas(request : EmpresaBuscarRequest) : List<Empresa>
+  }
+  class PuestoService <<Service>> {
+    + listarTodos() : List<Puesto>
+    + buscarPorId(id : Long) : Puesto
+    + crearPuesto(request : PuestoCrearRequest, empresa : Empresa, caracteristicas : List<CaracteristicasPuesto>) : Puesto
+    + buscarPuestos(request : PuestoRequest) : List<Puesto>
+    + modificarPuesto(id : Long, request : PuestoModificarRequest, empresa : Empresa, caracteristicas : List<CaracteristicasPuesto>) : Puesto
+  }
+  class GestionPuestoService <<Service>> {
+    + crear(request : PuestoCrearRequest) : Puesto
+    + modificar(id : Long, request : PuestoModificarRequest) : Puesto
+  }
+  class CompetenciaService <<Service>> {
+    + buscarPorId(id : Long) : Competencia
+    + listarTodas() : List<Competencia>
+    + buscarConteniendo(request : CompetenciaBuscarRequest) : List<Competencia>
+    + crearCompetencia(request : CompetenciaCrearRequest) : Competencia
+    + modificarCompetencia(id : Long, request : CompetenciaModificarRequest) : Competencia
+  }
+  class FactorService <<Service>> {
+    + buscarPorId(id : Long) : Factor
+    + listarTodos() : List<Factor>
+    + buscarConteniendo(request : FactorBuscarRequest) : List<Factor>
+    + listarPorCompetencia(idCompetencia : Long) : List<Factor>
+    + crearFactor(request : FactorCrearRequest, competencia : Competencia) : Factor
+    + modificarFactor(id : Long, request : FactorModificarRequest, competencia : Competencia) : Factor
+  }
+  class GestionFactorService <<Service>> {
+    + listarPorCompetencia(idCompetencia : Long) : List<FactorResponse>
+    + crearFactor(request : FactorCrearRequest) : FactorResponse
+    + modificarFactor(id : Long, request : FactorModificarRequest) : FactorResponse
+  }
+  class PreguntaService <<Service>> {
+    + listarTodas() : List<Pregunta>
+    + buscarConteniendo(request : PreguntaBuscarRequest) : List<Pregunta>
+    + listarActivasPorFactor(idFactor : Long) : List<Pregunta>
+    + buscarPorId(id : Long) : Pregunta
+    + guardar(pregunta : Pregunta) : Pregunta
+  }
+  class GestionPreguntaService <<Service>> {
+    + crearPregunta(request : PreguntaCrearRequest) : Pregunta
+    + modificarPregunta(id : Long, request : PreguntaModificarRequest) : Pregunta
+  }
+  class PreguntaIAService <<Service>> {
+    + generar(request : GenerarRequest) : VistaPrevia
+    + confirmar(request : ConfirmarRequest) : PreguntaGuardada
+  }
+  class OpcionRespuestaService <<Service>> {
+    + listarTodas() : List<OpcionRespuesta>
+    + buscarActivasPorNombreConteniendo(nombre : String) : List<OpcionRespuesta>
+    + guardar(opcion : OpcionRespuesta) : OpcionRespuesta
+    + buscarPorId(id : Long) : OpcionRespuesta
+  }
+  class GestionOpcionRespuestaService <<Service>> {
+    + listarActivasComoResponse() : List<OpcionRespuestaResponse>
+    + buscarRespuestaPorId(id : Long) : OpcionRespuestaResponse
+    + crear(request : OpcionRespuestaCrearRequest) : OpcionRespuestaResponse
+    + modificar(id : Long, request : OpcionRespuestaModificarRequest) : OpcionRespuestaResponse
+    + eliminar(id : Long) : void
+  }
+  class DetalleOpcionRespuestaService <<Service>> {
+    + listarPorOpcionRespuesta(idOpcion : Long) : List<DetalleOpcionRespuesta>
+    + crearDetalles(opcion : OpcionRespuesta, request : List<DetalleOpcionCrearRequest>) : List<DetalleOpcionRespuesta>
+    + modificarDetalles(opcion : OpcionRespuesta, request : List<DetalleOpcionModificarRequest>) : List<DetalleOpcionRespuesta>
+  }
+  class PreguntaOpcionPonderacionService <<Service>> {
+    + buscarPonderacion(idPregunta : Long, idDetalle : Long) : Integer
+    + guardarParaPregunta(pregunta : Pregunta, detalles : List<DetalleOpcionRespuesta>, ponderaciones : List<PonderacionDetalleRequest>) : void
+    + reemplazarParaPregunta(pregunta : Pregunta, detalles : List<DetalleOpcionRespuesta>, ponderaciones : List<PonderacionDetalleRequest>) : void
+  }
+  class CuestionarioServices <<Service>> {
+    + buscarTodosPorPuesto(idPuesto : Long) : List<Cuestionario>
+    + buscarCompletosPorPuesto(idPuesto : Long) : List<Cuestionario>
+    + buscarPorId(idCuestionario : Long) : Cuestionario
+    + crearCuestionarios(candidatos : List<Candidato>, puesto : Puesto, modelo : ModeloCuestionario) : List<CuestionarioCreado>
+  }
+  class CompletarCuestionarioService <<Service>> {
+    + accederCuestionario(idCandidato : Long, claveIngreso : String) : CuestionarioDTO
+    + guardarRespuestasParciales(idCandidato : Long, idCuestionario : Long, request : GuardarRespuestasRequest) : CuestionarioDTO
+    + finalizarBloque(idCandidato : Long, idCuestionario : Long, request : GuardarRespuestasRequest) : CuestionarioDTO
+  }
+  class RespuestaPreguntaCuestionarioService <<Service>> {
+    + obtenerPorCuestionario(idCuestionario : Long) : List<RespuestaPreguntaCuestionario>
+    + guardarOActualizar(cuestionario : Cuestionario, respuestas : List<RespuestaMarcadaRequest>) : List<RespuestaPreguntaCuestionario>
+  }
+  class ModeloCuestionarioService <<Service>> {
+    + construirYValidar(puesto : Puesto) : ModeloCuestionario
+  }
+  class ReporteServices <<Service>> {
+    + obtenerResumenesPorPuesto(request : PuestoRequest) : List<PuestoResponse>
+    + obtenerCandidatosCompletos(idPuesto : Long) : List<CandidatoComparativoResponse>
+    + emitirReporteComparativo(idPuesto : Long, idCuestionario : Long) : ReporteComparativoResponse
+    + listarEvaluacionesOrdenMerito(idPuesto : Long) : List<EvaluacionOrdenMeritoResponse>
+    + emitirOrdenMerito(idPuesto : Long, todas : boolean, idsCuestionario : List<Long>) : List<OrdenMeritoGrupoDTO>
+  }
+  class ExportacionResultadosService <<Service>> {
+    + buscarPuestos(request : BuscarPuestosExportacionRequest) : List<PuestoExportacionResponse>
+    + listarCandidatos(idPuesto : Long, desde : LocalDate, hasta : LocalDate) : List<CandidatoExportacionResponse>
+    + generarCsv(idPuesto : Long, desde : LocalDate, hasta : LocalDate) : ArchivoCsv
+  }
+  class RegistroAuditoriaService <<Service>> {
+    + consultorDeSesion(session : HttpSession) : Consultor
+    + registrarBaja(usuario : Consultor, tipoEntidad : TipoEntidadAuditoria, idEntidad : Long, nombreEntidad : String) : void
+  }
+  class GestionBajasService <<Service>> {
+    + darBajaPuesto(id : Long, session : HttpSession) : void
+    + darBajaCompetencia(id : Long, session : HttpSession) : void
+    + darBajaFactor(id : Long, session : HttpSession) : void
+    + darBajaPregunta(id : Long, session : HttpSession) : void
+  }
+}
+
+package "Repositorios" {
+  interface CandidatoRepository <<Repository>>
+  interface ConsultorRepository <<Repository>>
+  interface EmpresaRepository <<Repository>>
+  interface PuestoRepository <<Repository>>
+  interface CaracteristicasPuestoRepository <<Repository>>
+  interface CompetenciaRepository <<Repository>>
+  interface FactorRepository <<Repository>>
+  interface PreguntaRepository <<Repository>>
+  interface OpcionRespuestaRepository <<Repository>>
+  interface DetalleOpcionRespuestaRepository <<Repository>>
+  interface PreguntaOpcionPonderacionRepository <<Repository>>
+  interface CuestionarioRepository <<Repository>>
+  interface RespuestaPreguntaCuestionarioRepository <<Repository>>
+  interface ModeloCuestionarioRepository <<Repository>>
+  interface ModeloPreguntaRepository <<Repository>>
+  interface ModeloOpcionRepository <<Repository>>
+  interface RegistroAuditoriaRepository <<Repository>>
+}
+
+class CalculoPuntajeHelper <<Componente>>
+class GeneradorPreguntaOpenAI <<Componente>>
+class EstadoCuestionarioStateMachine <<Componente>>
+class RegistroAuditoriaObserver <<Observer>> {
+  + alRealizarseUnaBaja(evento : BajaLogicaRealizada) : void
+}
+class BajaLogicaRealizada <<Evento>> {
+  - consultor : Consultor
+  - tipoEntidad : TipoEntidadAuditoria
+  - idEntidad : Long
+  - nombreEntidad : String
+}
+
+package "Builder del modelo histórico" {
+  class ModeloCuestionarioBuilderFactory <<Factory>> {
+    + crear(tipo : TipoModeloCuestionario) : ModeloCuestionarioBuilder
+  }
+  interface ModeloCuestionarioBuilder {
+    + iniciar(puesto : Puesto) : ModeloCuestionarioBuilder
+    + copiarCompetenciasYPonderaciones() : ModeloCuestionarioBuilder
+    + agregarPreguntasYOpciones() : ModeloCuestionarioBuilder
+    + asignarOrdenYBloques() : ModeloCuestionarioBuilder
+    + build() : ModeloCuestionario
+  }
+  class ModeloCuestionarioEstandarBuilder
+  enum TipoModeloCuestionario {
+    ESTANDAR
+  }
+}
+
+ModeloCuestionarioService ..> ModeloCuestionarioBuilderFactory
+ModeloCuestionarioBuilderFactory ..> ModeloCuestionarioBuilder
+ModeloCuestionarioBuilderFactory ..> ModeloCuestionarioEstandarBuilder : crea
+ModeloCuestionarioEstandarBuilder ..|> ModeloCuestionarioBuilder
+ModeloCuestionarioEstandarBuilder ..> CaracteristicasPuestoRepository
+ModeloCuestionarioEstandarBuilder ..> FactorService
+ModeloCuestionarioEstandarBuilder ..> PreguntaService
+ModeloCuestionarioEstandarBuilder ..> DetalleOpcionRespuestaService
+ModeloCuestionarioEstandarBuilder ..> PreguntaOpcionPonderacionService
+ModeloCuestionarioEstandarBuilder ..> ModeloCuestionario
+
+AutenticarService ..> CandidatoRepository
+AutenticarService ..> JwtService
+AutenticarService ..> AutenticarCandidatoRequest
+AutenticarService ..> AutenticarResponse
+ConsultorService ..> ConsultorRepository
+ConsultorService ..> ConsultorSesionResponse
+CandidatoService ..> CandidatoRepository
+CandidatoService ..> CandidatoCrearRequest
+CandidatoService ..> CandidatoCrearResponse
+CandidatoService ..> CandidatoModificarRequest
+CandidatoService ..> BuscarCandidatosRequest
+EvaluarCandidatoService ..> CandidatoService
+EvaluarCandidatoService ..> CuestionarioServices
+EvaluarCandidatoService ..> PuestoService
+EvaluarCandidatoService ..> FactorService
+EvaluarCandidatoService ..> PreguntaService
+EvaluarCandidatoService ..> ModeloCuestionarioService
+EvaluarCandidatoService ..> ModeloCuestionarioRepository
+EmpresaService ..> EmpresaRepository
+PuestoService ..> PuestoRepository
+PuestoService ..> CaracteristicasPuestoRepository
+GestionPuestoService ..> PuestoService
+GestionPuestoService ..> EmpresaService
+GestionPuestoService ..> CompetenciaService
+CompetenciaService ..> CompetenciaRepository
+FactorService ..> FactorRepository
+GestionFactorService ..> FactorService
+GestionFactorService ..> CompetenciaService
+PreguntaService ..> PreguntaRepository
+GestionPreguntaService ..> PreguntaService
+GestionPreguntaService ..> CompetenciaService
+GestionPreguntaService ..> FactorService
+GestionPreguntaService ..> OpcionRespuestaService
+GestionPreguntaService ..> DetalleOpcionRespuestaService
+GestionPreguntaService ..> PreguntaOpcionPonderacionService
+PreguntaIAService ..> GeneradorPreguntaOpenAI
+PreguntaIAService ..> FactorService
+PreguntaIAService ..> GestionPreguntaService
+PreguntaIAService ..> GestionOpcionRespuestaService
+OpcionRespuestaService ..> OpcionRespuestaRepository
+GestionOpcionRespuestaService ..> OpcionRespuestaService
+GestionOpcionRespuestaService ..> PreguntaService
+GestionOpcionRespuestaService ..> DetalleOpcionRespuestaService
+DetalleOpcionRespuestaService ..> DetalleOpcionRespuestaRepository
+PreguntaOpcionPonderacionService ..> PreguntaOpcionPonderacionRepository
+CuestionarioServices ..> CuestionarioRepository
+CompletarCuestionarioService ..> CuestionarioRepository
+CompletarCuestionarioService ..> RespuestaPreguntaCuestionarioService
+CompletarCuestionarioService ..> ModeloPreguntaRepository
+CompletarCuestionarioService ..> ModeloOpcionRepository
+CompletarCuestionarioService ..> EstadoCuestionarioStateMachine
+CompletarCuestionarioService ..> CalculoPuntajeHelper
+RespuestaPreguntaCuestionarioService ..> RespuestaPreguntaCuestionarioRepository
+ReporteServices ..> CuestionarioServices
+ReporteServices ..> PuestoService
+ReporteServices ..> RespuestaPreguntaCuestionarioService
+ReporteServices ..> CalculoPuntajeHelper
+ExportacionResultadosService ..> CuestionarioRepository
+ExportacionResultadosService ..> CompetenciaRepository
+ExportacionResultadosService ..> PuestoService
+ExportacionResultadosService ..> RespuestaPreguntaCuestionarioService
+ExportacionResultadosService ..> CalculoPuntajeHelper
+RegistroAuditoriaService ..> ConsultorRepository
+RegistroAuditoriaService ..> RegistroAuditoriaRepository
+GestionBajasService ..> PuestoRepository
+GestionBajasService ..> CuestionarioRepository
+GestionBajasService ..> CompetenciaRepository
+GestionBajasService ..> CaracteristicasPuestoRepository
+GestionBajasService ..> FactorRepository
+GestionBajasService ..> PreguntaRepository
+GestionBajasService ..> RegistroAuditoriaService
+GestionBajasService ..> BajaLogicaRealizada
+RegistroAuditoriaObserver ..> BajaLogicaRealizada
+RegistroAuditoriaObserver ..> RegistroAuditoriaService
+
+package "DTOs y proyecciones" {
+  class AutenticarCandidatoRequest <<DTO>> {
+    - tipo : TipoDocumento
+    - documento : String
+    - contrasenia : String
+  }
+  class AutenticarConsultorRequest <<DTO>> {
+    - nombre : String
+  }
+  class AutenticarResponse <<DTO>> {
+    - token : String
+    - idCandidato : Long
+    - nombreCandidato : String
+  }
+  class ConsultorSesionResponse <<DTO>> {
+    - idConsultor : Long
+    - nombreConsultor : String
+  }
+  class NacionalidadResponse <<DTO>> {
+    - codigo : String
+    - nombre : String
+  }
+
+  class CandidatoCrearRequest <<DTO>> {
+    - numeroCandidato : String
+    - nombre : String
+    - apellido : String
+    - tipoDocumento : TipoDocumento
+    - numeroDocumento : String
+    - contrasenia : String
+    - fechaNacimiento : LocalDate
+    - genero : Genero
+    - nacionalidad : Nacionalidad
+    - email : String
+    - escolaridad : String
+    - createdAt : LocalDateTime
+  }
+  class CandidatoModificarRequest <<DTO>> {
+    - numeroCandidato : String
+    - nombre : String
+    - apellido : String
+    - tipoDocumento : TipoDocumento
+    - numeroDocumento : String
+    - contrasenia : String
+    - fechaNacimiento : LocalDate
+    - genero : Genero
+    - nacionalidad : Nacionalidad
+    - email : String
+    - escolaridad : String
+  }
+  class CandidatoCrearResponse <<DTO>> {
+    - id : Long
+    - numeroCandidato : String
+    - nombre : String
+    - apellido : String
+    - tipoDocumento : TipoDocumento
+    - numeroDocumento : String
+    - fechaNacimiento : LocalDate
+    - genero : Genero
+    - nacionalidad : Nacionalidad
+    - email : String
+    - escolaridad : String
+  }
+  class BuscarCandidatosRequest <<DTO>> {
+    - nombre : String
+    - apellido : String
+    - numeroCandidato : String
+  }
+  class CandidatoResumenDTO <<DTO>> {
+    - nombre : String
+    - apellido : String
+  }
+
+  class BuscarCandidatoEvaluarCandidatoRequest <<DTO>> {
+    - nombre : String
+    - apellido : String
+    - numeroCandidato : String
+  }
+  class BuscarCandidatoEvaluarCandidatoResponse <<DTO>> {
+    - id : Long
+    - numeroCandidato : String
+    - nombre : String
+    - apellido : String
+  }
+  class BuscarPuestoEvaluarCandidatoRequest <<DTO>> {
+    - idPuesto : Long
+  }
+  class BuscarPuestoEvaluarCandidatoResponse <<DTO>> {
+    - idPuesto : Long
+    - nombrePuesto : String
+    - nombreEmpresa : String
+  }
+  class CandidatosSeleccionadosRequest <<DTO>> {
+    - idsCandidatos : List<Long>
+  }
+  class EvaluarCandidatoRequest <<DTO>> {
+    - idsCandidatos : List<Long>
+    - idPuesto : Long
+  }
+  class EvaluarCandidatoResponse <<DTO>> {
+    - apellido : String
+    - nombre : String
+    - tipoDocumento : TipoDocumento
+    - numeroDocumento : String
+    - claveIngreso : String
+  }
+  class CompetenciaRequeridaDTO <<DTO>> {
+    - nombreCompetencia : String
+    - ponderacion : Integer
+  }
+
+  class EmpresaCrearRequest <<DTO>> {
+    - nombre : String
+  }
+  class EmpresaModificarRequest <<DTO>> {
+    - nombre : String
+  }
+  class EmpresaBuscarRequest <<DTO>> {
+    - id : Long
+    - nombre : String
+  }
+  class PuestoCrearRequest <<DTO>> {
+    - codigo : String
+    - nombre : String
+    - descripcion : String
+    - empresa : Empresa
+    - caracteristicasPuesto : List<CaracteristicasPuesto>
+  }
+  class PuestoModificarRequest <<DTO>> {
+    - nombre : String
+    - descripcion : String
+    - empresa : Empresa
+    - caracteristicasPuesto : List<CaracteristicasPuesto>
+  }
+  class PuestoCrearResponse <<DTO>> {
+    - codigo : String
+    - nombre : String
+    - descripcion : String
+    - empresa : Empresa
+    - caracteristicasPuesto : List<CaracteristicasPuesto>
+  }
+  class PuestoRequest <<DTO>> {
+    - codigo : String
+    - nombre : String
+    - empresa : String
+  }
+  class PuestoResponse <<DTO>> {
+    - idPuesto : Long
+    - codigoPuesto : String
+    - nombrePuesto : String
+    - empresa : String
+    - candidatos : List<CandidatoResumenDTO>
+    - evaluacionesCompletas : long
+  }
+  class PuestoSalidaResponse <<DTO>> {
+    - id : Long
+    - codigo : String
+    - nombre : String
+    - descripcion : String
+    - estaActiva : boolean
+    - empresaId : Long
+    - empresaNombre : String
+    - caracteristicasPuesto : List<CaracteristicaResponse>
+  }
+  class CaracteristicaResponse <<DTO>> {
+    - id : Long
+    - ponderacion : Integer
+    - competenciaId : Long
+    - competenciaNombre : String
+  }
+  class PuestoCaracteristicasResponse <<DTO>> {
+    - puesto : Puesto
+    - caracteristicasPuestos : List<CaracteristicasPuesto>
+  }
+
+  class CompetenciaBuscarRequest <<DTO>> {
+    - codigo : String
+    - nombre : String
+  }
+  class CompetenciaCrearRequest <<DTO>> {
+    - codigo : String
+    - nombre : String
+    - descripcion : String
+  }
+  class CompetenciaModificarRequest <<DTO>> {
+    - nombre : String
+    - descripcion : String
+  }
+  class FactorCrearRequest <<DTO>> {
+    - codigo : String
+    - nombre : String
+    - descripcion : String
+    - nroOrden : Integer
+    - estaActvivo : boolean
+    - competencia_id : Long
+  }
+  class FactorModificarRequest <<DTO>> {
+    - nombre : String
+    - descripcion : String
+    - competencia_id : Long
+    - nroOrden : Integer
+  }
+  class FactorBuscarRequest <<DTO>> {
+    - competenciaId : Long
+    - nombreCompetencia : String
+    - codigo : String
+    - nombreFactor : String
+  }
+  class BuscarFactorRequest <<DTO>> {
+    - nombreFactor : String
+    - NombreCompetencia : String
+  }
+  class FactorResponse <<DTO>> {
+    - id : Long
+    - codigo : String
+    - nombre : String
+    - descripcion : String
+    - nroOrden : Integer
+    - estaActivo : boolean
+    - competenciaId : Long
+  }
+  class BuscarFactorResponse <<DTO>> {
+    - factores : List<FactorNombreDescripcion>
+  }
+  class FactorNombreDescripcion <<DTO>> {
+    - nombre : String
+    - descripcion : String
+  }
+  class PreguntaBuscarRequest <<DTO>> {
+    - competenciaId : Long
+    - factorId : Long
+    - nombreCompetencia : String
+    - nombreFactor : String
+    - nombrePregunta : String
+  }
+  class PreguntaCrearRequest <<DTO>> {
+    - competenciaId : Long
+    - idFactor : Long
+    - nombre : String
+    - textoPregunta : String
+    - descripcion : String
+    - idOpcionRespuesta : Long
+    - ponderaciones : List<PonderacionDetalleRequest>
+  }
+  class PreguntaModificarRequest <<DTO>> {
+    - nombre : String
+    - textoPregunta : String
+    - descripcion : String
+    - idOpcionRespuesta : Long
+    - ponderaciones : List<PonderacionDetalleRequest>
+  }
+  class PonderacionDetalleRequest <<DTO>> {
+    - detalleOpcionRespuestaId : Long
+    - ponderacion : Integer
+  }
+
+  class OpcionRespuestaBuscarRequest <<DTO>> {
+    - nombre : String
+  }
+  class OpcionRespuestaCrearRequest <<DTO>> {
+    - nombre : String
+    - descripcion : String
+    - detalles : List<DetalleOpcionCrearRequest>
+  }
+  class OpcionRespuestaModificarRequest <<DTO>> {
+    - descripcion : String
+    - detalles : List<DetalleOpcionModificarRequest>
+  }
+  class OpcionRespuestaResponse <<DTO>> {
+    - id : Long
+    - nombre : String
+    - descripcion : String
+    - estaActivo : boolean
+    - detalles : List<DetalleOpcionRespuestaResponse>
+  }
+  class DetalleOpcionCrearRequest <<DTO>> {
+    - ordenVisualizacion : Integer
+    - descripcion : String
+  }
+  class DetalleOpcionModificarRequest <<DTO>> {
+    - id : Long
+    - ordenVisualizacion : Integer
+    - descripcion : String
+  }
+  class DetalleOpcionRespuestaResponse <<DTO>> {
+    - id : Long
+    - ordenVisualizacion : Integer
+    - descripcion : String
+  }
+
+  class ClaveIngresoRequest <<DTO>> {
+    - claveIngreso : String
+  }
+  class GuardarRespuestasRequest <<DTO>> {
+    - respuestas : List<RespuestaMarcadaRequest>
+  }
+  class RespuestaMarcadaRequest <<DTO>> {
+    - idPreguntaModelo : Long
+    - idOpcionModelo : Long
+  }
+  class CuestionarioDTO <<DTO>> {
+    - idCuestionario : Long
+    - estado : EstadoCuestionario
+    - bloque : Integer
+    - preguntas : List<PreguntaDTO>
+    - respuestasGuardadas : List<RespuestaDTO>
+    - puntajeFinal : Float
+    - cumplePonderacionMinima : Boolean
+    - puntajesPorCompetencia : Map<Long, Double>
+  }
+  class PreguntaDTO <<DTO>> {
+    - idPreguntaModelo : Long
+    - texto : String
+    - descripcion : String
+    - orden : Integer
+    - opciones : List<DetalleRespuestaDTO>
+  }
+  class DetalleRespuestaDTO <<DTO>> {
+    - idOpcionModelo : Long
+    - descripcion : String
+    - ordenVisualizacion : Integer
+  }
+  class RespuestaDTO <<DTO>> {
+    - idPreguntaModelo : Long
+    - idOpcionModelo : Long
+  }
+  class CuestionarioCreado <<DTO>> {
+    - cuestionario : Cuestionario
+    - claveIngreso : String
+  }
+  class ResumenCuestionariosPuesto <<DTO>> {
+    - candidatos : List<CandidatoResumenDTO>
+    - evaluacionesCompletas : long
+  }
+  class CandidatoPorPuestoProjection <<Projection>> {
+    - puestoId : Long
+    - candidato : Candidato
+  }
+  class EvaluacionesCompletasPorPuestoProjection <<Projection>> {
+    - puestoId : Long
+    - cantidad : Long
+  }
+
+  class ReporteComparativoResponse <<DTO>> {
+    - idPuesto : Long
+    - codigoPuesto : String
+    - nombrePuesto : String
+    - empresa : String
+    - candidato : CandidatoComparativoResponse
+    - competencias : List<CompetenciaComparadaResponse>
+  }
+  class CandidatoComparativoResponse <<DTO>> {
+    - idCuestionario : Long
+    - idCandidato : Long
+    - nombre : String
+    - apellido : String
+    - tipoDocumento : String
+    - numeroDocumento : String
+    - numeroCandidato : String
+    - fechaFinalizacion : LocalDateTime
+  }
+  class CompetenciaComparadaResponse <<DTO>> {
+    - idCompetencia : Long
+    - nombreCompetencia : String
+    - valorRequerido : Double
+    - valorObtenido : Double
+  }
+  class EvaluacionOrdenMeritoResponse <<DTO>> {
+    - idCuestionario : Long
+    - idCandidato : Long
+    - apellido : String
+    - nombre : String
+    - tipoDocumento : String
+    - numeroDocumento : String
+    - estado : String
+    - fechaCreacion : LocalDateTime
+  }
+  class OrdenMeritoDTO <<DTO>> {
+    - idCuestionario : Long
+    - idCandidato : Long
+    - nombre : String
+    - apellido : String
+    - tipoDocumento : String
+    - numeroDocumento : String
+    - puntajeObtenido : Float
+    - ordenMerito : Integer
+    - fechaInicio : LocalDateTime
+    - fechaFin : LocalDateTime
+    - ultimoIngreso : LocalDateTime
+    - cantidadAccesos : Integer
+  }
+  class OrdenMeritoGrupoDTO <<DTO>> {
+    - estado : String
+    - candidatos : List<OrdenMeritoDTO>
+  }
+  class BuscarPuestosExportacionRequest <<DTO>> {
+    - nombre : String
+    - empresa : String
+    - desde : LocalDate
+    - hasta : LocalDate
+  }
+  class PuestoExportacionResponse <<DTO>> {
+    - idPuesto : Long
+    - codigoPuesto : String
+    - nombrePuesto : String
+    - empresa : String
+  }
+  class CandidatoExportacionResponse <<DTO>> {
+    - idCuestionario : Long
+    - idCandidato : Long
+    - nombre : String
+    - apellido : String
+    - tipoDocumento : String
+    - numeroDocumento : String
+    - numeroCandidato : String
+    - fechaFinalizacion : LocalDateTime
+  }
+  class ArchivoCsv <<DTO>> {
+    - nombre : String
+    - contenido : byte[]
+  }
+
+  class GenerarRequest <<DTO>> {
+    - idFactor : Long
+    - indicaciones : String
+  }
+  class DetalleBorrador <<DTO>> {
+    - ordenVisualizacion : Integer
+    - descripcion : String
+    - ponderacion : Integer
+  }
+  class Borrador <<DTO>> {
+    - nombre : String
+    - textoPregunta : String
+    - descripcion : String
+    - nombreOpcionRespuesta : String
+    - descripcionOpcionRespuesta : String
+    - detalles : List<DetalleBorrador>
+  }
+  class VistaPrevia <<DTO>> {
+    - idFactor : Long
+    - nombreFactor : String
+    - idCompetencia : Long
+    - nombreCompetencia : String
+    - borrador : Borrador
+  }
+  class ConfirmarRequest <<DTO>> {
+    - idFactor : Long
+    - borrador : Borrador
+  }
+  class PreguntaGuardada <<DTO>> {
+    - idPregunta : Long
+    - nombreFactor : String
+    - nombreCompetencia : String
+    - borrador : Borrador
+  }
+  class ErrorCampo <<DTO>> {
+    - campo : String
+    - mensaje : String
+  }
+  class ErrorResponse <<DTO>> {
+    - status : int
+    - mensaje : String
+    - errores : List<ErrorCampo>
+  }
+}
+
+AutenticarService ..> AutenticarCandidatoRequest
+AutenticarService ..> AutenticarResponse
+CandidatoService ..> CandidatoCrearRequest
+CandidatoService ..> CandidatoCrearResponse
+CandidatoService ..> CandidatoModificarRequest
+CandidatoService ..> BuscarCandidatosRequest
+ConsultorService ..> ConsultorSesionResponse
+EvaluarCandidatoService ..> BuscarCandidatoEvaluarCandidatoRequest
+EvaluarCandidatoService ..> BuscarCandidatoEvaluarCandidatoResponse
+EvaluarCandidatoService ..> BuscarPuestoEvaluarCandidatoRequest
+EvaluarCandidatoService ..> CandidatosSeleccionadosRequest
+EvaluarCandidatoService ..> BuscarPuestoEvaluarCandidatoResponse
+EvaluarCandidatoService ..> CompetenciaRequeridaDTO
+EvaluarCandidatoService ..> EvaluarCandidatoRequest
+EvaluarCandidatoService ..> EvaluarCandidatoResponse
+PuestoService ..> PuestoCrearRequest
+PuestoService ..> PuestoModificarRequest
+PuestoService ..> PuestoRequest
+PuestoService ..> PuestoSalidaResponse
+ReporteServices ..> PuestoRequest
+ReporteServices ..> PuestoResponse
+ReporteServices ..> ReporteComparativoResponse
+ReporteServices ..> CandidatoComparativoResponse
+ReporteServices ..> CompetenciaComparadaResponse
+ReporteServices ..> EvaluacionOrdenMeritoResponse
+ReporteServices ..> OrdenMeritoGrupoDTO
+ReporteServices ..> ResumenCuestionariosPuesto
+ExportacionResultadosService ..> BuscarPuestosExportacionRequest
+ExportacionResultadosService ..> PuestoExportacionResponse
+ExportacionResultadosService ..> CandidatoExportacionResponse
+ExportacionResultadosService ..> ArchivoCsv
+CompletarCuestionarioService ..> ClaveIngresoRequest
+CompletarCuestionarioService ..> GuardarRespuestasRequest
+CompletarCuestionarioService ..> CuestionarioDTO
+GestionFactorService ..> FactorResponse
+GestionOpcionRespuestaService ..> OpcionRespuestaCrearRequest
+GestionOpcionRespuestaService ..> OpcionRespuestaModificarRequest
+GestionOpcionRespuestaService ..> OpcionRespuestaResponse
+GestionPreguntaService ..> PreguntaCrearRequest
+GestionPreguntaService ..> PreguntaModificarRequest
+PreguntaIAService ..> GenerarRequest
+PreguntaIAService ..> VistaPrevia
+PreguntaIAService ..> ConfirmarRequest
+PreguntaIAService ..> PreguntaGuardada
+BuscarFactorResponse *-- FactorNombreDescripcion
+ErrorResponse *-- ErrorCampo
+
+CandidatoRepository ..> Candidato
+ConsultorRepository ..> Consultor
+EmpresaRepository ..> Empresa
+PuestoRepository ..> Puesto
+CaracteristicasPuestoRepository ..> CaracteristicasPuesto
+CompetenciaRepository ..> Competencia
+FactorRepository ..> Factor
+PreguntaRepository ..> Pregunta
+OpcionRespuestaRepository ..> OpcionRespuesta
+DetalleOpcionRespuestaRepository ..> DetalleOpcionRespuesta
+PreguntaOpcionPonderacionRepository ..> PreguntaOpcionPonderacion
+CuestionarioRepository ..> Cuestionario
+RespuestaPreguntaCuestionarioRepository ..> RespuestaPreguntaCuestionario
+ModeloCuestionarioRepository ..> ModeloCuestionario
+ModeloPreguntaRepository ..> ModeloPregunta
+ModeloOpcionRepository ..> ModeloOpcion
+RegistroAuditoriaRepository ..> RegistroAuditoria
+
+@enduml

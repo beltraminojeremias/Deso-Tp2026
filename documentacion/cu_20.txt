@@ -1,0 +1,151 @@
+@startuml
+title CU020 - Gestionar Preguntas
+
+actor Consultor
+boundary "Pantalla de búsqueda" as Busqueda
+boundary "Pantalla de resultados" as Resultados
+boundary "Pantalla de modificación" as Modificacion
+boundary "Pantalla de alta" as Alta
+
+control CompetenciaController
+control CompetenciaService
+entity CompetenciaRepository
+
+control FactorController
+control FactorService
+entity FactorRepository
+
+control PreguntaController
+control PreguntaService
+control GestionPreguntaService
+control PreguntaRepository
+control GestionBajasService
+
+control RegistroAuditoriaService
+entity ConsultorRepository
+entity RegistroAuditoriaRepository
+participant ApplicationEventPublisher
+participant RegistroAuditoriaObserver
+database BD
+
+Consultor -> Busqueda: Abrir "Gestionar preguntas"
+
+par Cargar competencias para el selector
+    Busqueda -> CompetenciaController: GET /Competencia
+    CompetenciaController -> CompetenciaService: listarTodas()
+    CompetenciaService -> CompetenciaRepository: findAll()
+    CompetenciaRepository -> BD: Consultar competencias
+    BD --> CompetenciaRepository: List<Competencia>
+    CompetenciaRepository --> CompetenciaService: List<Competencia>
+    CompetenciaService --> CompetenciaController: List<Competencia>
+    CompetenciaController --> Busqueda: 200 List<Competencia>
+else Cargar factores para el selector
+    Busqueda -> FactorController: GET /factor
+    FactorController -> FactorService: listarTodos()
+    FactorService -> FactorRepository: findAll()
+    FactorRepository -> BD: Consultar factores
+    BD --> FactorRepository: List<Factor>
+    FactorRepository --> FactorService: List<Factor>
+    FactorService --> FactorController: List<Factor>
+    FactorController --> Busqueda: 200 List<FactorResponse>
+end
+
+Busqueda --> Consultor: Mostrar filtros de competencia, factor y nombre
+
+loop Hasta que el consultor decida salir
+    alt Presiona "Nueva pregunta"
+        Consultor -> Busqueda: Presionar "Nueva pregunta"
+        Busqueda -> Alta: Navegar a /administracion/preguntas/nueva
+
+        note over Alta, PreguntaController
+          Navegar a esta pantalla no invoca un método del backend.
+          Al confirmar el formulario, el CU021 envía
+          POST /Pregunta/crear con PreguntaCrearRequest.
+        end note
+
+    else Busca preguntas
+        Consultor -> Busqueda: Ingresar filtros y presionar "Buscar"
+
+        alt No ingresó ningún criterio
+            Busqueda --> Consultor: Mostrar validación local
+        else Ingresó al menos un criterio
+            Busqueda -> Resultados: Navegar a resultados con los filtros
+
+            Resultados -> PreguntaController: POST /Pregunta/buscar\nPreguntaBuscarRequest
+            PreguntaController -> PreguntaService: buscarConteniendo(request)
+            PreguntaService -> PreguntaService: Validar criterios e IDs\nPreparar patrones de coincidencia parcial
+            PreguntaService -> PreguntaRepository: buscarConteniendo(\ncompetenciaId, factorId,\ncompetencia, factor, pregunta)
+            PreguntaRepository -> BD: Consultar preguntas y relaciones
+            BD --> PreguntaRepository: List<Pregunta>
+            PreguntaRepository --> PreguntaService: List<Pregunta>
+            PreguntaService --> PreguntaController: List<Pregunta>
+            PreguntaController --> Resultados: 200 List<Pregunta>
+
+            Resultados -> Resultados: Filtrar preguntas inactivas\nMostrar resultados
+
+            alt Selecciona "Modificar"
+                Consultor -> Resultados: Presionar "Modificar" en una pregunta
+                Resultados -> Modificacion: Navegar a\n/administracion/preguntas/{id}/modificar
+
+                Modificacion -> PreguntaController: GET /Pregunta/{id}
+                PreguntaController -> PreguntaService: buscarPorId(id)
+                PreguntaService -> PreguntaRepository: findById(id)
+                PreguntaRepository -> BD: Buscar pregunta
+                BD --> PreguntaRepository: Pregunta
+                PreguntaRepository --> PreguntaService: Pregunta
+                PreguntaService --> PreguntaController: Pregunta
+                PreguntaController --> Modificacion: 200 Pregunta
+
+                note over Modificacion, GestionPreguntaService
+                  Al confirmar los cambios, el CU022 envía
+                  PATCH /Pregunta/modificar/{id}.
+                  El controlador delega en
+                  GestionPreguntaService.modificarPregunta().
+                end note
+
+            else Selecciona "Eliminar"
+                Consultor -> Resultados: Presionar "Eliminar"
+                Resultados --> Consultor: Pedir confirmación
+
+                Consultor -> Resultados: Confirmar la baja
+                Resultados -> PreguntaController: DELETE /Pregunta/eliminar/{id}\nHttpSession
+                PreguntaController -> GestionBajasService: darBajaPregunta(id, session)
+                GestionBajasService -> RegistroAuditoriaService: consultorDeSesion(session)
+                RegistroAuditoriaService -> ConsultorRepository: findById(idConsultor)
+                ConsultorRepository -> BD: Buscar consultor de la sesión
+                BD --> ConsultorRepository: Consultor
+                ConsultorRepository --> RegistroAuditoriaService: Consultor
+                RegistroAuditoriaService --> GestionBajasService: Consultor
+
+                GestionBajasService -> PreguntaRepository: findById(id)
+                PreguntaRepository -> BD: Buscar pregunta
+                BD --> PreguntaRepository: Pregunta activa
+                PreguntaRepository --> GestionBajasService: Pregunta
+
+                GestionBajasService -> PreguntaRepository: save(pregunta inactiva)
+                PreguntaRepository -> BD: Guardar baja lógica
+                BD --> PreguntaRepository: Pregunta guardada
+                PreguntaRepository --> GestionBajasService: Pregunta guardada
+
+                GestionBajasService -> ApplicationEventPublisher: publishEvent(BajaLogicaRealizada)
+                ApplicationEventPublisher -> RegistroAuditoriaObserver: Notificar baja
+                note over RegistroAuditoriaObserver
+                  El observer registra la auditoría antes del commit.
+                end note
+                RegistroAuditoriaObserver -> RegistroAuditoriaService: registrarBaja(...)
+                RegistroAuditoriaService -> RegistroAuditoriaRepository: save(registro)
+                RegistroAuditoriaRepository -> BD: Guardar auditoría
+                BD --> RegistroAuditoriaRepository: Registro guardado
+
+                GestionBajasService --> PreguntaController: Baja realizada
+                PreguntaController --> Resultados: 204 No Content
+                Resultados -> Resultados: Quitar la pregunta de la lista\nMostrar confirmación
+
+            else Vuelve a buscar o sale
+                Consultor -> Resultados: Volver a buscar o salir
+            end
+        end
+    end
+end
+
+@enduml

@@ -1,0 +1,69 @@
+@startuml
+title Diagrama de Despliegue - Capit@l Humano
+
+left to right direction
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam linetype ortho
+
+' ===== CLIENTES =====
+
+node "PC del Consultor" <<device>> as PCConsultor {
+    node "Navegador Web" <<executionEnvironment>> as NavConsultor
+}
+
+node "PC del Candidato" <<device>> as PCCandidato {
+    node "Navegador Web" <<executionEnvironment>> as NavCandidato
+}
+
+' ===== SERVIDOR DE APLICACIONES =====
+
+node "Servidor de Aplicaciones" <<device>> as ServidorApp {
+
+    node "Servidor Web\n(Spring Boot)" <<executionEnvironment>> as Web {
+        artifact "frontend-react\n(HTML, CSS, JS)" as React
+    }
+
+    node "JVM - Java" <<executionEnvironment>> as JVM {
+        artifact "capital-humano.jar\n(Spring Boot)" as Backend
+    }
+}
+
+' ===== BASE DE DATOS =====
+
+node "Servidor de Base de Datos" <<device>> as ServidorBD {
+
+    node "PostgreSQL" <<executionEnvironment>> as PostgreSQL {
+        artifact "esquema_capital.sql" as Esquema
+    }
+}
+
+' ===== SISTEMAS EXTERNOS =====
+
+node "Servidor LDAP" <<device>> as LDAP
+
+node "Sistema de Gestión\nde Candidatos y CV" <<device>> as SistemaCV
+
+node "Servicio Externo de IA" <<device>> as IA
+
+node "Impresora" <<device>> as Impresora
+
+
+' ===== COMUNICACIONES =====
+
+PCConsultor "1..*" -- "1" ServidorApp : <<HTTPS>>
+PCCandidato "1..*" -- "1" ServidorApp : <<HTTPS>>
+
+ServidorApp "1" -- "1" ServidorBD : <<JDBC>>
+
+ServidorApp "1" -- "1" LDAP : <<LDAP>>
+ServidorApp "1" -- "1" IA : <<HTTPS>>
+
+ServidorApp "1" -- "1" SistemaCV : Importación / Exportación CSV
+
+PCConsultor "1..*" -- "1" Impresora : <<Impresión>>
+
+
+@enduml
+
+

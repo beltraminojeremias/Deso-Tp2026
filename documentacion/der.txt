@@ -1,0 +1,231 @@
+@startchen
+
+' DER de las entidades persistentes del backend.
+' Las claves foraneas se representan mediante relaciones, no como atributos duplicados.
+
+entity Candidato {
+    id_Candidato <<key>>
+    numeroCandidato
+    nombre
+    apellido
+    tipoDocumento
+    numeroDocumento
+    contrasenia
+    fechaNacimiento
+    genero
+    nacionalidad
+    email
+    escolaridad
+    estaActivo
+    createdAt
+    updatedAt
+}
+
+entity Consultor {
+    id_Consultor <<key>>
+    nombre
+}
+
+entity Empresa {
+    id_Empresa <<key>>
+    nombre
+}
+
+entity Puesto {
+    id_Puesto <<key>>
+    codigo
+    nombre
+    descripcion
+    estaActiva
+}
+
+entity Competencia {
+    id_Competencia <<key>>
+    codigo
+    nombre
+    Descripcion
+    estaActivo
+}
+
+entity CaracteristicasPuesto {
+    id_CaracteristicasPuesto <<key>>
+    ponderacion
+}
+
+entity Factor {
+    id_Factor <<key>>
+    codigo
+    nombre
+    descripcion
+    nroOrden
+    estaActvivo
+}
+
+entity Pregunta {
+    id_Pregunta <<key>>
+    name
+    textoPregunta
+    descripcion
+    estaActivo
+}
+
+entity OpcionRespuesta {
+    id_OpcionRespuesta <<key>>
+    nombre
+    descripcion
+    estaActivo
+}
+
+entity DetalleOpcionRespuesta {
+    id_DetalleOpcionRespuesta <<key>>
+    descrpicion
+    ordenVisualizacion
+}
+
+entity PreguntaOpcionPonderacion {
+    id_PreguntaOpcionPonderacion <<key>>
+    ponderacion
+}
+
+entity Cuestionario {
+    id_Cuestionario <<key>>
+    estadoCuestionario
+    claveIngreso
+    fechaCreacion
+    fechaInicio
+    fechaRealizacion
+    fechaLimiteActivo
+    fechaLimiteFinalizacion
+    ultimoIngreso
+    cantidadAccesos
+    fechaCambioEstado
+}
+
+entity ModeloCuestionario {
+    id_ModeloCuestionario <<key>>
+    idPuestoOriginal
+    nombrePuesto
+    fechaCreacion
+}
+
+entity ModeloCompetencia {
+    id_ModeloCompetencia <<key>>
+    idCompetenciaOriginal
+    codigoCompetencia
+    nombreCompetencia
+    ponderacionMinima
+}
+
+entity ModeloPregunta {
+    id_ModeloPregunta <<key>>
+    idPreguntaOriginal
+    idFactorOriginal
+    idCompetenciaOriginal
+    nombreFactor
+    nombreCompetencia
+    nombrePregunta
+    texto
+    descripcion
+    bloque
+    orden
+}
+
+entity ModeloOpcion {
+    id_ModeloOpcion <<key>>
+    idDetalleOriginal
+    descripcion
+    ordenVisualizacion
+    ponderacion
+}
+
+entity RespuestaPreguntaCuestionario {
+    id_RespuestaPreguntaCuestionario <<key>>
+    fechaRespuesta
+}
+
+entity RegistroAuditoria {
+    id_RegistroAuditoria <<key>>
+    tipoOperacion
+    tipoEntidad
+    idEntidad
+    nombreEntidad
+    fechaHora
+}
+
+relationship PerteneceAEmpresa
+Puesto -N- PerteneceAEmpresa
+PerteneceAEmpresa -1- Empresa
+
+relationship TieneCaracteristicas
+Puesto -1- TieneCaracteristicas
+TieneCaracteristicas -N- CaracteristicasPuesto
+
+relationship CaracterizaCompetencia
+Competencia -1- CaracterizaCompetencia
+CaracterizaCompetencia -N- CaracteristicasPuesto
+
+relationship SeDesglosaEn
+Competencia -1- SeDesglosaEn
+SeDesglosaEn -N- Factor
+
+relationship AgrupaPreguntas
+Factor -1- AgrupaPreguntas
+AgrupaPreguntas -N- Pregunta
+
+relationship UsaTipoDeRespuesta
+Pregunta -N- UsaTipoDeRespuesta
+UsaTipoDeRespuesta -1- OpcionRespuesta
+
+relationship DefineDetalles
+OpcionRespuesta -1- DefineDetalles
+DefineDetalles -N- DetalleOpcionRespuesta
+
+relationship TienePonderaciones
+Pregunta -1- TienePonderaciones
+TienePonderaciones -N- PreguntaOpcionPonderacion
+
+relationship PonderaDetalle
+DetalleOpcionRespuesta -1- PonderaDetalle
+PonderaDetalle -N- PreguntaOpcionPonderacion
+
+relationship TieneEvaluaciones
+Candidato -1- TieneEvaluaciones
+TieneEvaluaciones -N- Cuestionario
+
+relationship EvaluaParaPuesto
+Puesto -1- EvaluaParaPuesto
+EvaluaParaPuesto -N- Cuestionario
+
+relationship UsaModelo
+ModeloCuestionario -1- UsaModelo
+UsaModelo -N- Cuestionario
+
+relationship CongelaCompetencias
+ModeloCuestionario -1- CongelaCompetencias
+CongelaCompetencias -N- ModeloCompetencia
+
+relationship CongelaPreguntas
+ModeloCuestionario -1- CongelaPreguntas
+CongelaPreguntas -N- ModeloPregunta
+
+relationship CongelaOpciones
+ModeloPregunta -1- CongelaOpciones
+CongelaOpciones -N- ModeloOpcion
+
+relationship RecibeRespuestas
+Cuestionario -1- RecibeRespuestas
+RecibeRespuestas -N- RespuestaPreguntaCuestionario
+
+relationship RespondePreguntaCongelada
+ModeloPregunta -1- RespondePreguntaCongelada
+RespondePreguntaCongelada -N- RespuestaPreguntaCuestionario
+
+relationship SeleccionaOpcionCongelada
+ModeloOpcion -1- SeleccionaOpcionCongelada
+SeleccionaOpcionCongelada -N- RespuestaPreguntaCuestionario
+
+relationship RegistraBajas
+Consultor -1- RegistraBajas
+RegistraBajas -N- RegistroAuditoria
+
+@endchen
